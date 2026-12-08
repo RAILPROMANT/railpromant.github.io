@@ -123,6 +123,7 @@ label.f{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:70
 .lockscr{position:fixed;inset:0;z-index:100;background:var(--bg);display:flex;align-items:center;justify-content:center;padding:24px max(24px,env(safe-area-inset-right,0px)) 24px max(24px,env(safe-area-inset-left,0px))}
 .lockbox{width:100%;max-width:340px;display:flex;flex-direction:column;align-items:center;gap:16px}
 .lockico{width:72px;height:72px;border-radius:24px;background:var(--lime);color:var(--ink);display:flex;align-items:center;justify-content:center}
+.arcastep.done{opacity:.6}
 .copybtn.ok{background:var(--lime);color:var(--ink)}
 .copybtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .note{font-size:13px;color:var(--muted);line-height:1.5}
@@ -609,7 +610,7 @@ function liqResult(emp,c){
 }
 function vSueldo(){
   const emp=ls.get('empleada',null);const recs=ls.get('recibos',[]).sort((a,b)=>a.periodo<b.periodo?1:-1);
-  let out='<header class="row"><button class="iconbtn" data-go="inicio" aria-label="Volver al inicio">'+ICON.back+'</button><div class="col" style="flex:1"><span class="muted" style="font-size:13px;font-weight:600">Recibo de sueldo</span><h1 style="font-size:24px" class="ellip">'+esc(emp?emp.nombre:'Empleada doméstica')+'</h1></div><button class="iconbtn" data-act="escala" aria-label="Valores vigentes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button></header>';
+  let out='<header class="row"><button class="iconbtn" data-go="inicio" aria-label="Volver al inicio">'+ICON.back+'</button><div class="col" style="flex:1"><span class="muted" style="font-size:13px;font-weight:600">Recibo de sueldo</span><h1 style="font-size:24px" class="ellip">'+esc(emp?emp.nombre:'Empleada doméstica')+'</h1></div><a class="btn btn-sm btn-line" href="'+ARCA_URL+'" target="_blank" rel="noopener" style="min-height:44px">ARCA</a><button class="iconbtn" data-act="escala" aria-label="Valores vigentes"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></button></header>';
   if(!emp)return out+'<div class="empty"><span>Cargá una sola vez los datos de la empleada: categoría, horas y fecha de ingreso. Después cada mes solo ponés las horas y la app calcula el sueldo y lo que tenés que cargar en ARCA.</span><button class="btn btn-lime" data-act="empleada">Cargar datos de la empleada</button></div>';
   const E=getEsc();const c0=(E.cat[emp.categoria]||E.cat.generales)[emp.modalidad==='sin'?'sin':'con'];
   out+='<button class="card" data-act="empleada" style="border:0;text-align:left;width:100%;color:var(--fg);display:flex;flex-direction:column;gap:6px"><div class="between"><b>'+esc(catLabel(emp.categoria))+' · '+(emp.modalidad==='sin'?'sin retiro':'con retiro')+'</b><span class="link">Editar</span></div><span class="muted" style="font-size:13px">'+(emp.forma==='mes'?'Mensual '+money(Number(emp.sueldo)||c0[1]):'Por hora '+money(c0[0]))+' · '+esc(emp.horasSem)+' h semanales · '+aniosEntre(emp.ingreso,todayISO())+' años de antigüedad'+(emp.zona?' · zona desfavorable':'')+(emp.jubilada?' · jubilada':'')+'</span></button>';
@@ -693,9 +694,52 @@ function reciboHTML(r){
 function sheetRecibo(id){
   const r=ls.get('recibos',[]).find(x=>x.id===id);if(!r)return;
   openSheet('Recibo '+MESES[Number(r.periodo.slice(5))-1]+' '+r.periodo.slice(0,4),reciboHTML(r)+
-   '<button class="btn btn-lime" data-act="pdf" data-id="'+r.id+'">Compartir PDF (WhatsApp, mail, Drive)</button>'+(NP?'':'<button class="btn btn-line" data-act="print">Imprimir</button>')+
+   '<button class="btn btn-lime" data-act="arca" data-id="'+r.id+'" style="min-height:56px;font-size:16px">Cargar en ARCA paso a paso</button>'+
+   '<button class="btn btn-ghost" data-act="pdf" data-id="'+r.id+'">Compartir PDF (WhatsApp, mail, Drive)</button>'+(NP?'':'<button class="btn btn-line" data-act="print">Imprimir</button>')+
    '<button type="button" class="btn btn-danger" data-act="delrec" data-id="'+r.id+'">Borrar</button>');
 }
+
+
+/* ---------- cargar recibo en ARCA paso a paso ---------- */
+const ARCA_URL='https://auth.afip.gob.ar/contribuyente_/login.xhtml';
+function arcaPasos(r){
+  const emp=r.emp||{};const [y,m]=r.periodo.split('-').map(Number);const ult=new Date(y,m,0).getDate();
+  const amt=n=>(Number(n)||0).toFixed(2).replace('.',',');
+  const horas=emp.forma==='mes'?String(Math.round(Number(emp.horasSem||0)*52/12)):String(r.horasMes||0).replace('.',',');
+  const p=[
+    {l:'Período',v:cap(MESES[m-1])+' '+y,c:'',n:'Elegilo en la lista: '+MESES[m-1].slice(0,3)+' '+y+'.'},
+    {l:'Modalidad de liquidación',v:emp.forma==='mes'?'Mensual':'Por hora',c:'',n:'Elegila en la lista.'},
+    {l:'Desde',v:'01/'+pad(m)+'/'+y,c:'01/'+pad(m)+'/'+y},
+    {l:'Hasta',v:ult+'/'+pad(m)+'/'+y,c:ult+'/'+pad(m)+'/'+y},
+    {l:'Remuneración',v:money(r.basico),c:amt(r.basico)},
+    {l:'Horas trabajadas',v:horas,c:horas,n:emp.forma==='mes'?'Aproximado según sus horas semanales.':''},
+    {l:'Antigüedad',v:money(r.antig),c:amt(r.antig),n:'ARCA la calcula sola. Si te muestra el mismo número, tocá "Aceptar monto".'}];
+  if(r.zona)p.push({l:'Zona desfavorable',v:money(r.zona),c:amt(r.zona),n:'En "Agregar conceptos".'});
+  if(r.ext50)p.push({l:'Horas extra al 50%',v:money(r.ext50),c:amt(r.ext50),n:'En "Agregar conceptos".'});
+  if(r.ext100)p.push({l:'Horas extra al 100%',v:money(r.ext100),c:amt(r.ext100),n:'En "Agregar conceptos".'});
+  if(r.otro)p.push({l:r.otroConcepto||'Otro adicional',v:money(r.otro),c:amt(r.otro),n:'En "Agregar conceptos".'});
+  if(r.sac)p.push({l:'Aguinaldo (SAC)',v:money(r.sac),c:amt(r.sac),n:'En "Agregar conceptos".'});
+  if(r.aporte)p.push({l:'Descuento: aporte obra social',v:money(r.aporte),c:amt(r.aporte),n:'En "Agregar conceptos", como descuento.'});
+  const od=r.otroDesc!=null?r.otroDesc:0;if(od)p.push({l:'Descuento: '+(r.descConcepto||'otro'),v:money(od),c:amt(od),n:'En "Agregar conceptos", como descuento.'});
+  p.push({l:'Fecha de pago',v:fmtDate(r.fechaPago),c:fmtDate(r.fechaPago)});
+  p.push({l:'Control: neto a cobrar',v:money(r.neto),c:'',n:'Al final, ARCA tiene que mostrarte este mismo neto.'});
+  return p;
+}
+function sheetArca(id){
+  const r=ls.get('recibos',[]).find(x=>x.id===id);if(!r)return;
+  const p=arcaPasos(r);const done=(S.arcaDone&&S.arcaDone[id])||{};const nd=p.filter((x,i)=>done[i]).length;
+  openSheet('Cargar en ARCA',
+   '<a class="btn btn-lime" href="'+ARCA_URL+'" target="_blank" rel="noopener" style="min-height:56px;font-size:16px">Abrir ARCA</a>'+
+   '<p class="note" style="margin:0">Entrá con tu clave fiscal → <b>Personal de Casas Particulares</b> → la trabajadora → <b>Recibo de sueldo</b>. Después volvé acá: tocás <b>Copiar</b>, cambiás a ARCA, mantenés apretado el campo y tocás <b>Pegar</b>.</p>'+
+   '<div class="between"><h2>Dato por dato</h2><span class="muted" style="font-size:13px;font-weight:700" id="arcaProg">'+nd+' de '+p.length+'</span></div>'+
+   '<div class="list" style="gap:8px">'+p.map((x,i)=>'<div class="item arcastep'+(done[i]?' done':'')+'" id="as-'+i+'" style="gap:10px;align-items:flex-start"><span class="num" style="width:26px;height:26px;flex-shrink:0;border-radius:99px;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:800;background:'+(done[i]?'var(--lime)':'var(--surface2)')+';color:'+(done[i]?'var(--ink)':'var(--fg)')+'">'+(done[i]?'✓':(i+1))+'</span><span class="col" style="flex:1"><span class="muted" style="font-size:12px;font-weight:700">'+esc(x.l)+'</span><span class="v num" style="font-size:17px;font-weight:800">'+esc(x.v)+'</span>'+(x.n?'<span class="muted" style="font-size:12px">'+esc(x.n)+'</span>':'')+'</span>'+
+     (x.c?'<button class="copybtn" data-act="arca-copy" data-id="'+id+'" data-i="'+i+'" data-v="'+esc(x.c)+'" aria-label="Copiar '+esc(x.l)+'">'+ICON.copy+'</button>':'<button class="copybtn" data-act="arca-ok" data-id="'+id+'" data-i="'+i+'" aria-label="Listo: '+esc(x.l)+'">'+checkSvg+'</button>')+'</div>').join('')+'</div>'+
+   '<button class="btn btn-ghost" data-act="recibo" data-id="'+id+'">Volver al recibo</button>');
+}
+function arcaMarcar(id,i){S.arcaDone=S.arcaDone||{};S.arcaDone[id]=S.arcaDone[id]||{};S.arcaDone[id][i]=true;
+  const el=document.getElementById('as-'+i);if(el){el.classList.add('done');const n=el.querySelector('.num');if(n){n.textContent='✓';n.style.background='var(--lime)';n.style.color='var(--ink)'}}
+  const r=ls.get('recibos',[]).find(x=>x.id===id);const tot=r?arcaPasos(r).length:0;const nd=Object.keys(S.arcaDone[id]).length;const pg=document.getElementById('arcaProg');if(pg)pg.textContent=nd+' de '+tot;
+  if(tot&&nd>=tot)toast('¡Listo! Revisá en ARCA que el neto coincida y confirmá el recibo.')}
 
 /* ---------- nube (Firebase) ---------- */
 const FB_CONFIG={apiKey:"AIzaSyDVd0ucJpBozK7ScxAkT8wLcV6AYFXOkU0",authDomain:"ordenado-5ad6f.firebaseapp.com",projectId:"ordenado-5ad6f",storageBucket:"ordenado-5ad6f.firebasestorage.app",messagingSenderId:"1091168953368",appId:"1:1091168953368:web:5074b6625057bbd47b0f6d"};
@@ -1336,6 +1380,10 @@ document.addEventListener('click',async e=>{
     if(v.repite==='MONTHLY'||v.repite==='YEARLY'){const nf=addMonths(v.fecha,v.repite==='MONTHLY'?1:12);return safe(()=>store.update('venc',id,{fecha:nf,ultimoPago:todayISO()}),'Pagado. El próximo vence el '+fmtDate(nf))}
     return safe(()=>store.update('venc',id,{pagado:true,ultimoPago:todayISO()}),'Marcado como pagado')}
   if(act==='despagar')return safe(()=>store.update('venc',id,{pagado:false}),'Vuelve a estar pendiente');
+  if(act==='arca')return sheetArca(id);
+  if(act==='arca-ok'){arcaMarcar(id,Number(a.dataset.i));return}
+  if(act==='arca-copy'){const v=a.dataset.v;let ok=true;try{await navigator.clipboard.writeText(v)}catch(err){ok=false;const r=document.createRange();const el=a.parentElement.querySelector('.v');r.selectNodeContents(el);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Mantené apretado el dato marcado para copiarlo')}
+    if(ok){a.classList.add('ok');a.innerHTML=checkSvg;toast('Copiado: '+v+'. Ahora pegalo en ARCA')}arcaMarcar(id,Number(a.dataset.i));return}
   if(act==='copy'){const v=a.dataset.v;try{await navigator.clipboard.writeText(v);a.classList.add('ok');a.innerHTML=ICON.check+'Copiado';setTimeout(()=>{a.classList.remove('ok');a.innerHTML=ICON.copy},1800)}catch(err){const r=document.createRange();const el=a.parentElement.querySelector('.v');r.selectNodeContents(el);const s=getSelection();s.removeAllRanges();s.addRange(r);toast('Mantené apretado el dato marcado para copiarlo')}return}
   if(act==='del'){if(delArm!==a){delArm=a;a.textContent='Tocá de nuevo para borrar';setTimeout(()=>{if(delArm===a){delArm=null;a.textContent='Borrar'}},3000);return}
     delArm=null;closeSheet();return safe(()=>store.remove(a.dataset.k,id),'Borrado')}
