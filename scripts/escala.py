@@ -132,6 +132,29 @@ def main():
         nuevo.setdefault('historial', {})[nuevo['desde']] = {'vigencia': nuevo['vigencia'], 'zona': nuevo.get('zona', 31), 'cat': nuevo['cat']}
     if nuevo.get('apDesde'):
         nuevo.setdefault('apHistorial', {})[nuevo['apDesde']] = {'apVig': nuevo['apVig'].split(' (')[0], 'ap': nuevo['ap']}
+    # completar meses anteriores que falten en el historial (desde enero del año pasado)
+    hoy = datetime.date.today()
+    for y in (hoy.year - 1, hoy.year):
+        for m in range(1, 13):
+            if (y, m) > (hoy.year, hoy.month):
+                break
+            k = '%d-%02d' % (y, m)
+            if k not in nuevo.setdefault('historial', {}):
+                t = bajar_texto(REM.format(y=y, m=m, yy=y % 100))
+                if t:
+                    try:
+                        nuevo['historial'][k] = {'vigencia': '%s %d' % (MESES[m - 1], y), 'zona': 31, 'cat': parse_rem(t)}
+                        print('Historial escala', k)
+                    except Exception as e:
+                        print('No pude leer la escala', k, e)
+            if k not in nuevo.setdefault('apHistorial', {}):
+                t = bajar_texto(APO.format(y=y, m=m, yy=y % 100))
+                if t:
+                    try:
+                        nuevo['apHistorial'][k] = {'apVig': '%s %d' % (MESES[m - 1], y), 'ap': parse_apo(t)}
+                        print('Historial aportes', k)
+                    except Exception as e:
+                        print('No pude leer los aportes', k, e)
     if nuevo == actual:
         print('Sin cambios'); return
     json.dump(nuevo, open(OUT, 'w'), ensure_ascii=False, indent=1)

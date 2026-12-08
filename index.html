@@ -641,6 +641,7 @@ function vSueldo(){
    '<div class="f2"><label class="f">Otro descuento<input id="lq-dc" name="descConcepto" placeholder="Ej: adelanto"></label><label class="f">Monto<input id="lq-dm" name="descMonto" inputmode="decimal" placeholder="0"></label></div>'+
    '<div id="liqRes" class="list" style="gap:12px"></div>'+
    '<button class="btn btn-lime" type="submit">Guardar y ver recibo</button></form>';
+  if(recs.length)out+='<button class="btn btn-line" data-act="siradig" data-y="'+recs[0].periodo.slice(0,4)+'">Cargar en Ganancias (SiRADIG)</button>';
   if(recs.length)out+='<section class="list"><h2>Recibos guardados</h2>'+recs.map(r=>'<button class="item" style="border:0;text-align:left;width:100%" data-act="recibo" data-id="'+r.id+'"><span class="ico" style="background:var(--surface2);color:#D6DAE0">'+ICON.receipt+'</span><span class="col" style="flex:1"><b>'+cap(MESES[Number(r.periodo.slice(5))-1])+' '+r.periodo.slice(0,4)+(r.sac?' + aguinaldo':'')+'</b><span class="muted" style="font-size:12px">Pagado el '+fmtDate(r.fechaPago)+'</span></span><span class="num" style="font-weight:800">'+money(r.neto)+'</span></button>').join('')+'</section>';
   out+='<p class="note" style="margin:0">Escala salarial: '+esc(E.vigencia)+'. Aportes: '+esc(E.apVig)+'. Se actualizan solos desde ARCA cuando hay aumento. Es una ayuda para el cálculo: el recibo oficial lo genera ARCA.</p>';
   return out;
@@ -755,6 +756,32 @@ function arcaMarcar(id,i){S.arcaDone=S.arcaDone||{};S.arcaDone[id]=S.arcaDone[id
   const el=document.getElementById('as-'+i);if(el){el.classList.add('done');const n=el.querySelector('.num');if(n){n.textContent='✓';n.style.background='var(--lime)';n.style.color='var(--ink)'}}
   const r=ls.get('recibos',[]).find(x=>x.id===id);const tot=r?arcaPasos(r).length:0;const nd=Object.keys(S.arcaDone[id]).length;const pg=document.getElementById('arcaProg');if(pg)pg.textContent=nd+' de '+tot;
   if(tot&&nd>=tot)toast('¡Listo! Revisá en ARCA que el neto coincida y confirmá el recibo.')}
+
+
+/* ---------- ganancias (SiRADIG) con los recibos ---------- */
+const SIRADIG_URL='https://auth.afip.gob.ar/contribuyente_/login.xhtml';
+function sheetSiradig(anio){
+  const recs=ls.get('recibos',[]).filter(r=>r.periodo.slice(0,4)===String(anio)).sort((a,b)=>a.periodo<b.periodo?-1:1);
+  const anios=[...new Set(ls.get('recibos',[]).map(r=>r.periodo.slice(0,4)))].sort();
+  const emp=ls.get('empleada',{})||{};
+  const amt=n=>(Number(n)||0).toFixed(2).replace('.',',');
+  const cp=(l,v,raw)=>'<div class="copyrow"><div class="col" style="flex:1"><span class="muted" style="font-size:12px;font-weight:600">'+esc(l)+'</span><span class="v num">'+esc(v)+'</span></div><button type="button" class="copybtn" data-act="copy" data-v="'+esc(raw)+'" aria-label="Copiar '+esc(l)+'">'+ICON.copy+'</button></div>';
+  let tot=0;
+  const cards=recs.map(r=>{const ap=r.ap||{};const contrib=r.aporte?Math.round((Number(ap.art||0)+Number(ap.sipa||0))*100)/100:Number(r.vep||0);
+    const [y,m]=r.periodo.split('-').map(Number);const venc=new Date(y,m,10);tot+=Number(r.bruto||0)+contrib;
+    return '<section class="card" style="padding:6px 8px 6px 16px"><h2 style="font-size:16px;margin:8px 0 2px">'+cap(MESES[m-1])+' '+y+'</h2>'+
+      cp('Contribución patronal abonada',money(contrib),amt(contrib))+
+      cp('Fecha de pago del aporte (si pagaste el VEP al vencimiento)',fmtDate(iso(venc)),fmtDate(iso(venc)))+
+      cp('Salario bruto abonado',money(r.bruto),amt(r.bruto))+
+      cp('Fecha de pago de la remuneración',fmtDate(r.fechaPago),fmtDate(r.fechaPago))+'</section>'}).join('');
+  openSheet('Ganancias (SiRADIG)',
+   (anios.length>1?'<div class="seg" role="group" aria-label="Año">'+anios.map(a=>'<button data-act="siradig" data-y="'+a+'" aria-pressed="'+(String(a)===String(anio))+'">'+a+'</button>').join('')+'</div>':'')+
+   '<a class="btn btn-lime" href="'+SIRADIG_URL+'" target="_blank" rel="noopener" style="min-height:56px;font-size:16px">Abrir ARCA</a>'+
+   '<p class="note" style="margin:0">En ARCA: <b>SiRADIG - Trabajador</b> → período '+anio+' → borrador → <b>3 - Deducciones y desgravaciones</b> → <b>Deducción del personal doméstico</b>. Poné el CUIL de '+esc(emp.nombre||'la trabajadora')+' y en "Detalle mensual" tocá <b>Agregar detalle de pagos</b> una vez por cada mes de abajo. Al final: Guardar → Vista previa → <b>Enviar al empleador</b>.</p>'+
+   (emp.cuil?'<section class="card" style="padding:6px 8px 6px 16px">'+cp('CUIL de '+(emp.nombre||'la trabajadora'),fmtCuit(emp.cuil),String(emp.cuil).replace(/\D/g,''))+'</section>':'')+
+   (recs.length?cards+'<p class="note" style="margin:0">Total a deducir en '+anio+': <b>'+money(tot)+'</b> (sueldos más contribuciones). Si pagaste algún VEP en otra fecha, cambiala en ARCA. La contribución no incluye el aporte de obra social que le descontaste a ella, porque ya está dentro del sueldo bruto.</p>'
+     :'<div class="empty">No hay recibos guardados de '+anio+'. Hacelos en "Liquidar un mes" y aparecen acá.</div>'));
+}
 
 /* ---------- nube (Firebase) ---------- */
 const FB_CONFIG={apiKey:"AIzaSyDVd0ucJpBozK7ScxAkT8wLcV6AYFXOkU0",authDomain:"ordenado-5ad6f.firebaseapp.com",projectId:"ordenado-5ad6f",storageBucket:"ordenado-5ad6f.firebasestorage.app",messagingSenderId:"1091168953368",appId:"1:1091168953368:web:5074b6625057bbd47b0f6d"};
@@ -1396,6 +1423,7 @@ document.addEventListener('click',async e=>{
     return safe(()=>store.update('venc',id,{pagado:true,ultimoPago:todayISO()}),'Marcado como pagado')}
   if(act==='despagar')return safe(()=>store.update('venc',id,{pagado:false}),'Vuelve a estar pendiente');
   if(act==='arca')return sheetArca(id);
+  if(act==='siradig')return sheetSiradig(a.dataset.y||String(new Date().getFullYear()));
   if(act==='arca-ok'){arcaMarcar(id,Number(a.dataset.i));return}
   if(act==='arca-copy'){const v=a.dataset.v;let ok=true;try{await navigator.clipboard.writeText(v)}catch(err){ok=false;const r=document.createRange();const el=a.parentElement.querySelector('.v');r.selectNodeContents(el);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Mantené apretado el dato marcado para copiarlo')}
     if(ok){a.classList.add('ok');a.innerHTML=checkSvg;toast('Copiado: '+v+'. Ahora pegalo en ARCA')}arcaMarcar(id,Number(a.dataset.i));return}
