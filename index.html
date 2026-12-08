@@ -641,6 +641,7 @@ function vSueldo(){
    '<div class="f2"><label class="f">Otro descuento<input id="lq-dc" name="descConcepto" placeholder="Ej: adelanto"></label><label class="f">Monto<input id="lq-dm" name="descMonto" inputmode="decimal" placeholder="0"></label></div>'+
    '<div id="liqRes" class="list" style="gap:12px"></div>'+
    '<button class="btn btn-lime" type="submit">Guardar y ver recibo</button></form>';
+  if(precargaPendiente())out+='<section class="card" style="display:flex;flex-direction:column;gap:10px;border:1px solid #4A3322"><b>Recibos de enero a julio 2026</b><span class="muted" style="font-size:13px">Los armo con el sueldo que le pagaste cada mes y la antigüedad correcta (3 %), así los rehacés en ARCA copiando los datos.</span><button class="btn btn-lime" data-act="precargar">Cargar los recibos de enero a julio</button></section>';
   if(recs.length)out+='<button class="btn btn-line" data-act="siradig" data-y="'+recs[0].periodo.slice(0,4)+'">Cargar en Ganancias (SiRADIG)</button>';
   if(recs.length)out+='<section class="list"><h2>Recibos guardados</h2>'+recs.map(r=>'<button class="item" style="border:0;text-align:left;width:100%" data-act="recibo" data-id="'+r.id+'"><span class="ico" style="background:var(--surface2);color:#D6DAE0">'+ICON.receipt+'</span><span class="col" style="flex:1"><b>'+cap(MESES[Number(r.periodo.slice(5))-1])+' '+r.periodo.slice(0,4)+(r.sac?' + aguinaldo':'')+'</b><span class="muted" style="font-size:12px">Pagado el '+fmtDate(r.fechaPago)+'</span></span><span class="num" style="font-weight:800">'+money(r.neto)+'</span></button>').join('')+'</section>';
   out+='<p class="note" style="margin:0">Escala salarial: '+esc(E.vigencia)+'. Aportes: '+esc(E.apVig)+'. Se actualizan solos desde ARCA cuando hay aumento. Es una ayuda para el cálculo: el recibo oficial lo genera ARCA.</p>';
@@ -781,6 +782,23 @@ function sheetSiradig(anio){
    (emp.cuil?'<section class="card" style="padding:6px 8px 6px 16px">'+cp('CUIL de '+(emp.nombre||'la trabajadora'),fmtCuit(emp.cuil),String(emp.cuil).replace(/\D/g,''))+'</section>':'')+
    (recs.length?cards+'<p class="note" style="margin:0">Total a deducir en '+anio+': <b>'+money(tot)+'</b> (sueldos más contribuciones). Si pagaste algún VEP en otra fecha, cambiala en ARCA. La contribución no incluye el aporte de obra social que le descontaste a ella, porque ya está dentro del sueldo bruto.</p>'
      :'<div class="empty">No hay recibos guardados de '+anio+'. Hacelos en "Liquidar un mes" y aparecen acá.</div>'));
+}
+
+
+/* ---------- precarga enero-julio 2026 (Ivana) ---------- */
+const PRECARGA_2026=[['2026-01',260303.52,19239.97],['2026-02',260303.52,19239.97],['2026-03',284475,21990.11],['2026-04',284475,21990.11],['2026-05',284475,21990.11],['2026-06',284475,null],['2026-07',284475,null]];
+function precargaPendiente(){const emp=ls.get('empleada',null);if(!emp||emp.forma!=='mes')return false;const ps=new Set(ls.get('recibos',[]).map(r=>r.periodo));return PRECARGA_2026.some(x=>!ps.has(x[0]))}
+function precargar(){
+  const emp=ls.get('empleada',null);if(!emp)return;let n=0;
+  PRECARGA_2026.forEach(([per,remu,apo])=>{
+    const recs=ls.get('recibos',[]);if(recs.some(r=>r.periodo===per))return;
+    const [y,m]=per.split('-').map(Number);const pago=iso(new Date(y,m,5));
+    const c=calcSueldo(emp,{periodo:per,remu:String(remu).replace('.',','),aporte:true,sac:m===6},null);
+    if(apo!=null){c.aporte=apo}
+    c.desc=r2(c.aporte+(c.otroDesc||0));c.neto=r2(c.bruto-c.desc);
+    ls.set('recibos',recs.concat([Object.assign(c,{id:uid(),periodo:per,fechaPago:pago,sac:m===6?c.sac:0,emp,empleador:ls.get('empleador',{})||{},creado:Date.now(),precargado:true})]));n++;
+  });
+  render();toast(n?'Listo: '+n+' recibos cargados (enero a julio)':'Ya estaban cargados');
 }
 
 /* ---------- nube (Firebase) ---------- */
@@ -1423,6 +1441,7 @@ document.addEventListener('click',async e=>{
     return safe(()=>store.update('venc',id,{pagado:true,ultimoPago:todayISO()}),'Marcado como pagado')}
   if(act==='despagar')return safe(()=>store.update('venc',id,{pagado:false}),'Vuelve a estar pendiente');
   if(act==='arca')return sheetArca(id);
+  if(act==='precargar')return precargar();
   if(act==='siradig')return sheetSiradig(a.dataset.y||String(new Date().getFullYear()));
   if(act==='arca-ok'){arcaMarcar(id,Number(a.dataset.i));return}
   if(act==='arca-copy'){const v=a.dataset.v;let ok=true;try{await navigator.clipboard.writeText(v)}catch(err){ok=false;const r=document.createRange();const el=a.parentElement.querySelector('.v');r.selectNodeContents(el);const sl=getSelection();sl.removeAllRanges();sl.addRange(r);toast('Mantené apretado el dato marcado para copiarlo')}
