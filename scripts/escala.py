@@ -86,7 +86,7 @@ def parse_apo(txt):
     filas = []
     for l in lines:
         v = [num(x) for x in MONEY.findall(l)]
-        if len(v) >= 3 and re.search(r'menos de 12|12 a menos|16 o m', l, re.I):
+        if len(v) == 4:
             filas.append([x or 0.0 for x in v])
     if len(filas) < 9:
         raise ValueError('esperaba 9 filas de aportes, hay %d' % len(filas))
