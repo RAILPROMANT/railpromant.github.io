@@ -531,11 +531,24 @@ async function importData(file){
 /* ---------- sueldo empleada doméstica ---------- */
 const CATS=[['generales','Tareas generales'],['cuidado','Asistencia y cuidado de personas'],['caseros','Caseros'],['especificas','Tareas específicas'],['supervisor','Supervisor/a']];
 const catLabel=k=>(CATS.find(c=>c[0]===k)||CATS[0])[1];
-const ESCALA_DEF={vigencia:'Octubre 2026',zona:31,
-  cat:{generales:{con:[4064.08,498582.06],sin:[4337.53,548429.23]},cuidado:{con:[4337.53,548429.23],sin:[4801.52,605050.00]},caseros:{con:[4337.53,548429.23],sin:[4337.53,548429.23]},especificas:{con:[4580.80,560776.33],sin:[4973.38,618187.89]},supervisor:{con:[4805.82,599514.52],sin:[5215.59,661702.46]}},
-  apVig:'Septiembre 2026 (vencen en octubre)',
-  ap:[{os:2084.85,art:729.90,sipa:7754.82},{os:3863.30,art:1459.48,sipa:11304.68},{os:25694.55,art:2128.79,sipa:16446.85}]};
-const getEsc=()=>ls.get('escala',null)||ESCALA_DEF;
+const ESCALA_DEF={"vigencia": "Noviembre 2026", "desde": "2026-11", "zona": 31, "cat": {"supervisor": {"con": [4923.44, 614186.76], "sin": [5339.08, 677369.7]}, "especificas": {"con": [4695.59, 574828.75], "sin": [5093.82, 633158.89]}, "caseros": {"con": [4447.11, 562284.09], "sin": [4447.11, 562284.09]}, "cuidado": {"con": [4447.11, 562284.09], "sin": [4918.66, 619810.8]}, "generales": {"con": [4170.52, 511639.37], "sin": [4447.11, 562284.09]}}, "apVig": "Septiembre 2026 (vencen en octubre)", "apDesde": "2026-09", "ap": [{"os": 2084.85, "art": 729.9, "sipa": 7754.82}, {"os": 3863.3, "art": 1459.48, "sipa": 11304.68}, {"os": 25694.55, "art": 2128.79, "sipa": 16446.85}]};
+const ESC_HIST_BASE={"2026-10": {"vigencia": "Octubre 2026", "zona": 31, "cat": {"generales": {"con": [4064.08, 498582.06], "sin": [4337.53, 548429.23]}, "cuidado": {"con": [4337.53, 548429.23], "sin": [4801.52, 605050.0]}, "caseros": {"con": [4337.53, 548429.23], "sin": [4337.53, 548429.23]}, "especificas": {"con": [4580.8, 560776.33], "sin": [4973.38, 618187.89]}, "supervisor": {"con": [4805.82, 599514.52], "sin": [5215.59, 661702.46]}}}, "2026-11": {"vigencia": "Noviembre 2026", "zona": 31, "cat": {"supervisor": {"con": [4923.44, 614186.76], "sin": [5339.08, 677369.7]}, "especificas": {"con": [4695.59, 574828.75], "sin": [5093.82, 633158.89]}, "caseros": {"con": [4447.11, 562284.09], "sin": [4447.11, 562284.09]}, "cuidado": {"con": [4447.11, 562284.09], "sin": [4918.66, 619810.8]}, "generales": {"con": [4170.52, 511639.37], "sin": [4447.11, 562284.09]}}}};
+const AP_HIST_BASE={"2026-08": {"apVig": "Agosto 2026", "ap": [{"os": 2084.85, "art": 729.9, "sipa": 7537.26}, {"os": 3863.3, "art": 1459.48, "sipa": 10956.58}, {"os": 25694.55, "art": 2128.79, "sipa": 15909.66}]}, "2026-09": {"apVig": "Septiembre 2026", "ap": [{"os": 2084.85, "art": 729.9, "sipa": 7754.82}, {"os": 3863.3, "art": 1459.48, "sipa": 11304.68}, {"os": 25694.55, "art": 2128.79, "sipa": 16446.85}]}};
+function escParaPeriodo(per){
+  const h=Object.assign({},ESC_HIST_BASE,ls.get('escHist',{})||{});const ah=Object.assign({},AP_HIST_BASE,ls.get('apHist',{})||{});
+  const man=ls.get('escala',null);if(man&&man.desde){h[man.desde]={vigencia:man.vigencia+' (a mano)',zona:man.zona,cat:man.cat};ah[man.apDesde||man.desde]={apVig:man.apVig+' (a mano)',ap:man.ap}}
+  const pick=(m)=>{const ks=Object.keys(m).sort();let k=ks.filter(x=>x<=per).pop();const viejo=!k;if(!k)k=ks[0];return {k,v:m[k],viejo}};
+  const e=pick(h),a=pick(ah);
+  return {cat:e.v.cat,zona:e.v.zona||31,vigencia:e.v.vigencia,desde:e.k,escViejo:e.viejo,ap:a.v.ap,apVig:a.v.apVig,apDesde:a.k,apViejo:a.viejo};
+}
+const ESC_URL='https://railpromant.github.io/escala.json';
+const getEsc=()=>ls.get('escala',null)||ls.get('escalaAuto',null)||ESCALA_DEF;
+async function actualizarEscala(){try{const r=await fetch(ESC_URL+'?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();if(!j||!j.cat||!j.desde||!j.ap)return;
+  const cur=ls.get('escalaAuto',null)||ESCALA_DEF;const nueva=(j.desde||'')>(cur.desde||'')||(j.apDesde||'')>(cur.apDesde||'');
+  {const h=ls.get('escHist',{})||{};const ah=ls.get('apHist',{})||{};Object.assign(h,j.historial||{});Object.assign(ah,j.apHistorial||{});h[j.desde]={vigencia:j.vigencia,zona:j.zona||31,cat:j.cat};if(j.apDesde)ah[j.apDesde]={apVig:j.apVig,ap:j.ap};ls.set('escHist',h);ls.set('apHist',ah)}
+  if(!nueva&&ls.get('escalaAuto',null))return;ls.set('escalaAuto',j);
+  const man=ls.get('escala',null);if(man&&((man.desde||'')<j.desde||(man.apDesde||'')<(j.apDesde||'')))ls.set('escala',null);
+  if(nueva){toast('Escala de ARCA actualizada: '+j.vigencia);render()}}catch(e){}}
 const BRK=['Menos de 12 horas semanales','De 12 a menos de 16 horas semanales','16 horas semanales o más'];
 const bracket=h=>{h=Number(h)||0;return h<12?0:h<16?1:2};
 const r2=n=>Math.round((Number(n)||0)*100)/100;
@@ -555,7 +568,7 @@ function numLetras(n){
   return 'Pesos '+s+' con '+pad(cts)+'/100';
 }
 function calcSueldo(emp,f,excludeId){
-  const E=getEsc();const c=((E.cat[emp.categoria]||E.cat.generales)[emp.modalidad==='sin'?'sin':'con']);
+  const E=escParaPeriodo(f.periodo||todayISO().slice(0,7));const c=((E.cat[emp.categoria]||E.cat.generales)[emp.modalidad==='sin'?'sin':'con']);
   const vh=Number(c[0]),vm=Number(c[1]);
   const horasMes=Number(String(f.horasMes||'').replace(',','.'))||0;
   const remu=parseMoney(f.remu);
@@ -574,7 +587,7 @@ function calcSueldo(emp,f,excludeId){
   const bruto=r2(sinSac+sac);const br=bracket(emp.horasSem);const a=E.ap[br];
   const aporte=r2(f.aporte&&!emp.jubilada?Number(a.os):0);const otroDesc=r2(parseMoney(f.descMonto)||0);const desc=r2(aporte+otroDesc);const neto=r2(bruto-desc);
   const vep=r2(emp.jubilada?Number(a.art)+Number(a.sipa):Number(a.os)+Number(a.art)+Number(a.sipa));
-  return {vh,vm,horasMes,basico,anios,antig,zona,zonaPct:E.zona,h50,h100,ext50,ext100,otro,otroConcepto:(f.otroConcepto||'').trim(),sinSac,sac,sacBase,bruto,aporte,otroDesc,desc,descConcepto:(f.descConcepto||'').trim(),neto,br,ap:a,vep,escVig:E.vigencia,apVig:E.apVig};
+  return {vh,vm,horasMes,basico,anios,antig,zona,zonaPct:E.zona,h50,h100,ext50,ext100,otro,otroConcepto:(f.otroConcepto||'').trim(),sinSac,sac,sacBase,bruto,aporte,otroDesc,desc,descConcepto:(f.descConcepto||'').trim(),neto,br,ap:a,vep,escVig:E.vigencia,apVig:E.apVig,escViejo:E.escViejo,apViejo:E.apViejo};
 }
 function liqRows(c,emp){
   const rows=[];
@@ -591,7 +604,8 @@ function liqResult(emp,c){
   const rows=liqRows(c,emp);
   const cp=(label,val,raw)=>'<div class="copyrow"><div class="col" style="flex:1"><span class="muted" style="font-size:12px;font-weight:600">'+esc(label)+'</span><span class="v num">'+esc(val)+'</span></div><button type="button" class="copybtn" data-act="copy" data-v="'+esc(raw)+'" aria-label="Copiar '+esc(label)+'">'+ICON.copy+'</button></div>';
   const amt=n=>(Number(n)||0).toFixed(2).replace('.',',');
-  return '<section class="card" style="display:flex;flex-direction:column;gap:6px;background:#1C2416;border:1px solid #33421F"><span class="eyebrow" style="font-size:11px;color:var(--lime)">Neto a pagarle</span><span class="num" style="font-size:36px;font-weight:800;letter-spacing:-.03em">'+money(c.neto)+'</span><span class="muted" style="font-size:13px">Bruto '+money(c.bruto)+(c.desc?' · Descuentos '+money(c.desc):'')+'</span></section>'+
+  const escInfo='<p class="note" style="margin:0'+(c.escViejo||c.apViejo?';color:var(--orange)':'')+'">'+(c.escViejo?'No tengo la escala de ese mes: usé la de '+esc(c.escVig)+'. Revisá la remuneración. ':'Escala usada: '+esc(c.escVig)+'. ')+(c.apViejo?'No tengo los aportes de ese mes: usé los de '+esc(c.apVig)+'.':'Aportes: '+esc(c.apVig)+'.')+'</p>';
+  return escInfo+'<section class="card" style="display:flex;flex-direction:column;gap:6px;background:#1C2416;border:1px solid #33421F"><span class="eyebrow" style="font-size:11px;color:var(--lime)">Neto a pagarle</span><span class="num" style="font-size:36px;font-weight:800;letter-spacing:-.03em">'+money(c.neto)+'</span><span class="muted" style="font-size:13px">Bruto '+money(c.bruto)+(c.desc?' · Descuentos '+money(c.desc):'')+'</span></section>'+
   '<div class="between"><h2>Para cargar en ARCA</h2><span class="muted" style="font-size:12px">Recibo asistido</span></div>'+
   '<div class="card" style="padding:4px 8px 4px 16px">'+
    cp('Período',cap(MESES[Number(c.periodo.slice(5))-1])+' '+c.periodo.slice(0,4),c.periodo.slice(5)+'/'+c.periodo.slice(0,4))+
@@ -615,10 +629,11 @@ function vSueldo(){
   const E=getEsc();const c0=(E.cat[emp.categoria]||E.cat.generales)[emp.modalidad==='sin'?'sin':'con'];
   out+='<button class="card" data-act="empleada" style="border:0;text-align:left;width:100%;color:var(--fg);display:flex;flex-direction:column;gap:6px"><div class="between"><b>'+esc(catLabel(emp.categoria))+' · '+(emp.modalidad==='sin'?'sin retiro':'con retiro')+'</b><span class="link">Editar</span></div><span class="muted" style="font-size:13px">'+(emp.forma==='mes'?'Mensual '+money(Number(emp.sueldo)||c0[1]):'Por hora '+money(c0[0]))+' · '+esc(emp.horasSem)+' h semanales · '+aniosEntre(emp.ingreso,todayISO())+' años de antigüedad'+(emp.zona?' · zona desfavorable':'')+(emp.jubilada?' · jubilada':'')+'</span></button>';
   const per=S.liqPer||(()=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()-1);return iso(d).slice(0,7)})();const sacDef=/-(06|12)$/.test(per);
+  const c0p=((escParaPeriodo(per).cat[emp.categoria])||escParaPeriodo(per).cat.generales)[emp.modalidad==='sin'?'sin':'con'];
   const hm=emp.forma==='mes'?'':(S.liqHoras!=null?S.liqHoras:String(Math.round(Number(emp.horasSem)*52/12)));
   out+='<form id="liq" data-form="liq" class="card" style="gap:12px"><h2>Liquidar un mes</h2>'+
    '<div class="f2"><label class="f">Mes trabajado (período)<input id="lq-per" name="periodo" type="month" required value="'+esc(per)+'"></label><label class="f">Fecha de pago<input id="lq-pago" name="fechaPago" type="date" required value="'+esc(todayISO())+'"></label></div>'+
-   (emp.forma==='mes'?'<label class="f">Remuneración del mes<input id="lq-remu" name="remu" inputmode="decimal" required value="'+esc(S.liqRemu!=null?S.liqRemu:String(Number(emp.sueldo)||c0[1]).replace('.',','))+'"></label>':'<label class="f">Horas trabajadas en el mes<input id="lq-horas" name="horasMes" inputmode="decimal" required value="'+esc(hm)+'"></label>')+
+   (emp.forma==='mes'?'<label class="f">Remuneración del mes<input id="lq-remu" name="remu" inputmode="decimal" required value="'+esc(S.liqRemu!=null?S.liqRemu:String(Number(emp.sueldo)||c0p[1]).replace('.',','))+'"></label>':'<label class="f">Horas trabajadas en el mes<input id="lq-horas" name="horasMes" inputmode="decimal" required value="'+esc(hm)+'"></label>')+
    '<div class="f2"><label class="f">Horas extra al 50%<input id="lq-h50" name="h50" inputmode="decimal" placeholder="0"></label><label class="f">Horas extra al 100%<input id="lq-h100" name="h100" inputmode="decimal" placeholder="0"></label></div>'+
    '<label class="row" style="gap:10px;font-size:14px;font-weight:600;min-height:44px"><input id="lq-sac" type="checkbox" name="sac" style="width:22px;height:22px;accent-color:#C6F36B"'+(sacDef?' checked':'')+'>Incluir aguinaldo (junio y diciembre)</label>'+
    '<div class="f2"><label class="f">Otro adicional<input id="lq-oc" name="otroConcepto" placeholder="Ej: vacaciones"></label><label class="f">Monto<input id="lq-om" name="otroMonto" inputmode="decimal" placeholder="0"></label></div>'+
@@ -627,7 +642,7 @@ function vSueldo(){
    '<div id="liqRes" class="list" style="gap:12px"></div>'+
    '<button class="btn btn-lime" type="submit">Guardar y ver recibo</button></form>';
   if(recs.length)out+='<section class="list"><h2>Recibos guardados</h2>'+recs.map(r=>'<button class="item" style="border:0;text-align:left;width:100%" data-act="recibo" data-id="'+r.id+'"><span class="ico" style="background:var(--surface2);color:#D6DAE0">'+ICON.receipt+'</span><span class="col" style="flex:1"><b>'+cap(MESES[Number(r.periodo.slice(5))-1])+' '+r.periodo.slice(0,4)+(r.sac?' + aguinaldo':'')+'</b><span class="muted" style="font-size:12px">Pagado el '+fmtDate(r.fechaPago)+'</span></span><span class="num" style="font-weight:800">'+money(r.neto)+'</span></button>').join('')+'</section>';
-  out+='<p class="note" style="margin:0">Escala salarial: '+esc(E.vigencia)+'. Aportes: '+esc(E.apVig)+'. Cuando haya aumento, actualizá los valores con el botón de arriba a la derecha. Es una ayuda para el cálculo: el recibo oficial lo genera ARCA.</p>';
+  out+='<p class="note" style="margin:0">Escala salarial: '+esc(E.vigencia)+'. Aportes: '+esc(E.apVig)+'. Se actualizan solos desde ARCA cuando hay aumento. Es una ayuda para el cálculo: el recibo oficial lo genera ARCA.</p>';
   return out;
 }
 function updLiq(){
@@ -658,7 +673,7 @@ function sheetEscala(){
   let rows=CATS.map(c=>'<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px"><b style="font-size:14px">'+c[1]+'</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;font-size:12px;color:var(--muted)"><label>Con retiro, hora'+num('es-'+c[0]+'-con-h',E.cat[c[0]].con[0])+'</label><label>Con retiro, mes'+num('es-'+c[0]+'-con-m',E.cat[c[0]].con[1])+'</label><label>Sin retiro, hora'+num('es-'+c[0]+'-sin-h',E.cat[c[0]].sin[0])+'</label><label>Sin retiro, mes'+num('es-'+c[0]+'-sin-m',E.cat[c[0]].sin[1])+'</label></div></div>').join('');
   let aps=E.ap.map((a,i)=>'<div class="card" style="display:flex;flex-direction:column;gap:8px;padding:12px"><b style="font-size:14px">'+BRK[i]+'</b><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;font-size:12px;color:var(--muted)"><label>Aporte obra social'+num('ap-'+i+'-os',a.os)+'</label><label>Contribución'+num('ap-'+i+'-art',a.art)+'</label><label>ART'+num('ap-'+i+'-sipa',a.sipa)+'</label></div></div>').join('');
   openSheet('Valores vigentes','<form data-form="escala">'+
-   '<p class="note" style="margin:0">Cargué la escala de <b>'+esc(E.vigencia)+'</b> y los aportes de <b>'+esc(E.apVig)+'</b>. Cuando salga un aumento, cambiá los números acá. Los valores oficiales están en la página de ARCA de casas particulares.</p>'+
+   '<p class="note" style="margin:0">Escala de <b>'+esc(E.vigencia)+'</b> y aportes de <b>'+esc(E.apVig)+'</b>. Se actualizan solas desde ARCA cuando sale un aumento. Si necesitás, podés corregir un número a mano acá.</p>'+
    '<a class="btn btn-line" href="https://www.afip.gob.ar/casasparticulares/" target="_blank" rel="noopener">Abrir página de ARCA</a>'+
    '<label class="f">Escala vigente desde<input id="es-vig" name="vig" value="'+esc(E.vigencia)+'"></label>'+rows+
    '<label class="f">Zona desfavorable (%)'+num('es-zona',E.zona)+'</label>'+
@@ -672,7 +687,7 @@ function saveEscalaFromSheet(){
   const z=g('es-zona');if(z!=null)E.zona=z;
   E.ap.forEach((a,i)=>{['os','art','sipa'].forEach(k=>{const v=g('ap-'+i+'-'+k);if(v!=null)a[k]=v})});
   E.vigencia=($('#es-vig').value||E.vigencia).trim();E.apVig=($('#ap-vig').value||E.apVig).trim();
-  ls.set('escala',E);
+  E.desde=todayISO().slice(0,7);E.apDesde=E.desde;E.manual=true;ls.set('escala',E);
 }
 function reciboHTML(r){
   const emp=r.emp||{};const er=r.empleador||{};
@@ -1430,6 +1445,7 @@ if(!isNative&&'serviceWorker' in navigator){window.addEventListener('load',()=>{
 initNative();
 initLock();
 initCloud();
+actualizarEscala();document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')actualizarEscala()});
 window.addEventListener('online',()=>render());window.addEventListener('offline',()=>render());
 window.__ord={buildNotifs,S,reciboPDF,calcSueldo};
 })();
