@@ -63,10 +63,13 @@ def parse_rem(txt):
         if not key or key in cats:
             continue
         vals = [x for x in v if x is not None]
+        # columnas del PDF: hora con retiro, hora sin retiro, mes con retiro, mes sin retiro
         if key == 'caseros' and len(vals) >= 2:
-            cats[key] = {'con': vals[-2:], 'sin': vals[-2:]}
+            cats[key] = {'con': [vals[0], vals[-1]], 'sin': [vals[0], vals[-1]]}
         elif len(vals) >= 4:
-            cats[key] = {'con': vals[0:2], 'sin': vals[2:4]}
+            hs = [x for x in vals if x < 100000]; ms = [x for x in vals if x >= 100000]
+            if len(hs) == 2 and len(ms) == 2:
+                cats[key] = {'con': [hs[0], ms[0]], 'sin': [hs[1], ms[1]]}
     falta = [k for k, _ in CLAVES if k not in cats]
     if falta:
         raise ValueError('no encontre: ' + ', '.join(falta))
@@ -90,10 +93,10 @@ def parse_apo(txt):
     act, jub = filas[0:3], filas[6:9]
     ap = []
     for a, j in zip(act, jub):
-        a = a + [0.0] * (4 - len(a)); total, partes = a[0], a[1:4]
+        a = a + [0.0] * (4 - len(a)); total = max(a); partes = list(a); partes.remove(total)
         if abs(sum(partes) - total) > .05:
             raise ValueError('las partes no suman el total')
-        os_ = round(total - j[0], 2)
+        os_ = round(total - max(j), 2)
         if not any(abs(p - os_) < .05 for p in partes):
             raise ValueError('no encuentro el aporte de obra social')
         resto = list(partes); resto.remove(min(resto, key=lambda p: abs(p - os_)))
