@@ -1,0 +1,28 @@
+name: Actualizar escala ARCA
+
+on:
+  schedule:
+    - cron: '17 12 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  escala:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Instalar lector de PDF
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+      - name: Bajar escala y aportes de ARCA
+        run: python3 scripts/escala.py
+      - name: Guardar si cambio
+        run: |
+          if [ -n "$(git status --porcelain escala.json)" ]; then
+            git config user.name "Ordenado"
+            git config user.email "ordenado@users.noreply.github.com"
+            git add escala.json
+            git commit -m "Escala ARCA actualizada"
+            git push
+          fi
