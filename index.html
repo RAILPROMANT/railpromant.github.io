@@ -1112,7 +1112,8 @@ function parseFrase(raw,hoyD){
     else if((m=take(new RegExp('\\b(?:el |este |para el )?(proximo |otro )?'+DIAW+'( que viene| proximo)?\\b')))){const dw=VZ_DIA[m[2]];let k=(dw-hoy.getDay()+7)%7;if(k===0)k=7;if((m[1]||m[3])&&k<7&&/proximo|que viene/.test((m[1]||'')+(m[3]||''))&&k<=2)k+=0;r.fecha=plus(k)}
     else if((m=take(/\b(?:el |para el )?(?:dia )?(\d{1,2}|primero|[a-z]+) de (enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)(?: de(?:l)? (\d{4}))?\b/))){
       const d=vzN(m[1]),mo=VZ_MES[m[2]];if(d){r.dia=d;r.mes=mo;let y=m[3]?Number(m[3]):hoy.getFullYear();let dt=new Date(y,mo-1,d);if(!m[3]&&dt<hoy)dt=new Date(y+1,mo-1,d);r.fecha=isoD(dt)}}
-    else if((m=take(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))){const d=Number(m[1]),mo=Number(m[2]);if(mo>=1&&mo<=12&&d>=1&&d<=31){r.dia=d;r.mes=mo;let y=m[3]?Number(m[3].length===2?'20'+m[3]:m[3]):hoy.getFullYear();let dt=new Date(y,mo-1,d);if(!m[3]&&dt<hoy)dt=new Date(y+1,mo-1,d);r.fecha=isoD(dt)}}
+    else if((m=take(/\b(?:el |para el )?(?:dia )?(\d{1,2}) del? (\d{1,2})(?: del? (\d{4}))?\b/))&&Number(m[2])>=1&&Number(m[2])<=12){const d=Number(m[1]),mo=Number(m[2]);r.dia=d;r.mes=mo;let y=m[3]?Number(m[3]):hoy.getFullYear();let dt=new Date(y,mo-1,d);if(!m[3]&&dt<hoy)dt=new Date(y+1,mo-1,d);r.fecha=isoD(dt)}
+    else if((m=take(/\b(?:el |para el )?(?:dia )?(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/))){const d=Number(m[1]),mo=Number(m[2]);if(mo>=1&&mo<=12&&d>=1&&d<=31){r.dia=d;r.mes=mo;let y=m[3]?Number(m[3].length===2?'20'+m[3]:m[3]):hoy.getFullYear();let dt=new Date(y,mo-1,d);if(!m[3]&&dt<hoy)dt=new Date(y+1,mo-1,d);r.fecha=isoD(dt)}}
     else if((m=take(/\b(?:el |para el |todos los )(?:dia )?(\d{1,2}|primero)\b(?! (de la|hs|horas|pesos|mil))/))){const d=vzN(m[1]);if(d>=1&&d<=31){let dt=new Date(hoy.getFullYear(),hoy.getMonth(),d);if(dt<hoy)dt=new Date(hoy.getFullYear(),hoy.getMonth()+1,d);r.fecha=isoD(dt);r.dia=d}}
     else if((m=take(/\ben (\d+|un|una|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|quince|veinte|treinta) (dias?|semanas?|mes(?:es)?)\b/))){const n=vzN(m[1])||1;if(/dia/.test(m[2]))r.fecha=plus(n);else if(/semana/.test(m[2]))r.fecha=plus(7*n);else{const d=new Date(hoy);d.setMonth(d.getMonth()+n);r.fecha=isoD(d)}}
     else if(take(/\b(la semana que viene|la proxima semana|la semana proxima)\b/))r.fecha=plus(7);
@@ -1135,6 +1136,9 @@ function parseFrase(raw,hoyD){
   ti=ti.replace(/\b(vence el|vence|vencimiento de(l)?|que vence)\b/ig,' ').replace(/^(?:pagar|pago de(l)?|el pago de(l)?)\s+/i,r.tipo==='venc'?'':'$&');
   ti=ti.replace(/\s+(el|la|a las|a la|para el|para|de|del|y|que|en|por)\s*$/i,'').replace(/^\s*(el|la|los|las|para|de|y)\s+/i,'');
   ti=ti.replace(/\s{2,}/g,' ').replace(/^[\s,.;:-]+|[\s,.;:-]+$/g,'').replace(/\s+(el|la|a las|para|de|y)\s*$/i,'').trim();
+  {const lm=/\s+en\s+((?:el|la|lo de|los|las|calle|av\.?|avenida|casa|mi|su)?\s*\S.*)$/i.exec(ti);if(lm&&(r.tipo==='evento'||r.tipo==='tarea')){r.lugar=lm[1].trim();ti=ti.slice(0,lm.index).trim()}}
+  if(r.tipo==='evento')ti=ti.replace(/^(?:reservar|reserv[aá]|sacar|agendar)\s+/i,'');
+  ti=ti.replace(/\s+(el|la|del|de|para el)\s*$/i,'').trim();
   if(!ti)ti=r.tipo==='venc'?'Pago':r.tipo==='evento'?'Evento':'Tarea';
   r.titulo=ti.charAt(0).toUpperCase()+ti.slice(1);
   return r;
@@ -1185,7 +1189,7 @@ function resumenParsed(r){
   const p=[];
   if(r.tipo==='fecha'){if(r.dia)p.push(r.dia+' de '+MESES[r.mes-1]+', todos los años');else p.push('Falta la fecha')}
   else{if(r.fecha)p.push(longDate(r.fecha));else if(r.tipo==='evento')p.push('Hoy');else if(r.tipo==='venc')p.push('Falta la fecha');else p.push('Sin fecha');
-    if(r.hora)p.push('a las '+r.hora);if(r.monto)p.push(money(r.monto));if(r.repite&&r.repite!=='NO')p.push(repLabel(r.repite).toLowerCase())}
+    if(r.hora)p.push('a las '+r.hora);if(r.lugar)p.push('en '+r.lugar);if(r.monto)p.push(money(r.monto));if(r.repite&&r.repite!=='NO')p.push(repLabel(r.repite).toLowerCase())}
   return p.join(' · ');
 }
 function faltaDato(r){return (r.tipo==='venc'&&!r.fecha)||(r.tipo==='fecha'&&!r.dia)}
@@ -1200,8 +1204,8 @@ function sheetConfirmar(){
 }
 async function vozGuardar(){
   const r=vzPend;if(!r||faltaDato(r))return;let k,data,msg;
-  if(r.tipo==='tarea'){k='tareas';data={titulo:r.titulo,fecha:r.fecha||'',hora:r.fecha?(r.hora||''):'',prioridad:'normal',nota:'',hecha:false};msg='Tarea anotada'}
-  if(r.tipo==='evento'){k='eventos';data={titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',aviso:avCfg().eventoMin,nota:''};msg='Evento agendado'}
+  if(r.tipo==='tarea'){k='tareas';data={titulo:r.titulo,fecha:r.fecha||'',hora:r.fecha?(r.hora||''):'',prioridad:'normal',nota:r.lugar||'',hecha:false};msg='Tarea anotada'}
+  if(r.tipo==='evento'){k='eventos';data={titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',aviso:avCfg().eventoMin,nota:r.lugar||''};msg='Evento agendado'}
   if(r.tipo==='venc'){k='venc';data={titulo:r.titulo,fecha:r.fecha,monto:r.monto||null,repite:r.repite||'NO',pagado:false};msg='Vencimiento anotado'}
   if(r.tipo==='fecha'){k='fechas';data={titulo:r.titulo,dia:r.dia,mes:r.mes,anio:null};msg='Fecha guardada'}
   const ok=await safe(()=>store.add(k,data),msg);if(ok){vzPend=null;closeSheet();hablar(msg+': '+r.titulo)}
@@ -1209,7 +1213,7 @@ async function vozGuardar(){
 function vozEditar(){
   const r=vzPend;if(!r)return;
   if(r.tipo==='tarea')return sheetTarea(null,{titulo:r.titulo,fecha:r.fecha||'',hora:r.hora||''});
-  if(r.tipo==='evento')return sheetEvento(null,{titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO'});
+  if(r.tipo==='evento')return sheetEvento(null,{titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',nota:r.lugar||''});
   if(r.tipo==='venc')return sheetVenc(null,{titulo:r.titulo,fecha:r.fecha||'',monto:r.monto,repite:r.repite&&r.repite!=='NO'?r.repite:'MONTHLY'});
   if(r.tipo==='fecha')return sheetFecha(null,{titulo:r.titulo,dia:r.dia,mes:r.mes});
 }
