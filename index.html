@@ -255,10 +255,13 @@ function gcal(o){
   if(o.hora){const d=parseISO(o.fecha);const [h,mi]=o.hora.split(':').map(Number);d.setHours(h,mi);const f=new Date(d.getTime()+3600000);
     const st=x=>iso(x).replace(/-/g,'')+'T'+pad(x.getHours())+pad(x.getMinutes())+'00';s=st(d);e=st(f)}
   else{const n=parseISO(o.fecha);n.setDate(n.getDate()+1);s=c;e=iso(n).replace(/-/g,'')}
-  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(o.titulo)+'&dates='+s+'/'+e+'&ctz=America/Argentina/Buenos_Aires'+(o.recur?'&recur='+encodeURIComponent('RRULE:FREQ='+o.recur):'')+(o.detalle?'&details='+encodeURIComponent(o.detalle):'');
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text='+encodeURIComponent(o.titulo)+'&dates='+s+'/'+e+'&ctz=America/Argentina/Buenos_Aires'+(o.recur?'&recur='+encodeURIComponent('RRULE:FREQ='+o.recur):'')+(o.detalle?'&details='+encodeURIComponent(o.detalle):'')+(o.lugar?'&location='+encodeURIComponent(o.lugar):'');
 }
 const gcalBtn=o=>(typeof NP!=='undefined'&&NP)?'':'<a class="btn btn-line" href="'+esc(gcal(o))+'" target="_blank" rel="noopener">'+ICON.bell+'Agregar alerta en Google Calendar</a>';
 
+const mapsUrl=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+const pinSvg='<svg viewBox="0 0 24 24" width="20" height="20" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>';
+const mapsIco=(l)=>l?'<a class="iconbtn" href="'+esc(mapsUrl(l))+'" target="_blank" rel="noopener" aria-label="Cómo llegar a '+esc(l)+'" style="background:var(--surface2);color:var(--blue);flex-shrink:0">'+pinSvg+'</a>':'';
 /* ---------- views ---------- */
 function vInicio(){
   const h=new Date().getHours();const saludo=h<12?'Buen día':h<20?'Buenas tardes':'Buenas noches';
@@ -330,7 +333,7 @@ function vAgenda(){
   out+='<section class="card" style="border-radius:26px;padding:14px 10px"><div class="cal">'+cells+'</div></section>';
   out+='<section class="list"><h2>'+(n===0?'Hoy · ':n===1?'Mañana · ':'')+esc(longDate(S.selDay))+'</h2>';
   out+=fds.map(f=>'<button class="item" style="border:0;text-align:left;width:100%" data-act="fecha" data-id="'+f.id+'"><span style="width:4px;align-self:stretch;border-radius:4px;background:var(--violet)" aria-hidden="true"></span><span class="col" style="flex:1"><span style="font-size:13px;font-weight:800;color:var(--violet)">Fecha importante</span><span style="font-weight:700">'+esc(f.titulo)+'</span>'+(f.anio?'<span class="muted" style="font-size:12px">Cumple '+(parseISO(S.selDay).getFullYear()-f.anio)+'</span>':'')+'</span></button>').join('');
-  out+=evs.length?evs.map(e=>'<button class="item" style="border:0;text-align:left;width:100%" data-act="evento" data-id="'+e.id+'"><span style="width:4px;align-self:stretch;border-radius:4px;background:var(--blue)" aria-hidden="true"></span><span class="col" style="flex:1"><span class="num" style="font-size:13px;font-weight:800;color:var(--blue)">'+esc(e.hora||'Todo el día')+'</span><span style="font-weight:700">'+esc(e.titulo)+'</span>'+((e.repite&&e.repite!=='NO')||e.nota?'<span class="muted" style="font-size:12px">'+[e.repite&&e.repite!=='NO'?repLabel(e.repite):'',e.nota?esc(e.nota):''].filter(Boolean).join(' · ')+'</span>':'')+'</span></button>').join(''):(fds.length||tds.length?'':'<div class="empty">Día libre. Tocá + para anotar algo.</div>');
+  out+=evs.length?evs.map(e=>'<div class="item" style="gap:8px"><button class="item-main" style="align-items:stretch" data-act="evento" data-id="'+e.id+'"><span style="width:4px;align-self:stretch;border-radius:4px;background:var(--blue)" aria-hidden="true"></span><span class="col" style="flex:1"><span class="num" style="font-size:13px;font-weight:800;color:var(--blue)">'+esc(e.hora||'Todo el día')+'</span><span style="font-weight:700">'+esc(e.titulo)+'</span>'+((e.repite&&e.repite!=='NO')||e.nota||e.lugar?'<span class="muted" style="font-size:12px">'+[e.repite&&e.repite!=='NO'?repLabel(e.repite):'',e.lugar?'en '+esc(e.lugar):'',e.nota?esc(e.nota):''].filter(Boolean).join(' · ')+'</span>':'')+'</span></button>'+mapsIco(e.lugar)+'</div>').join(''):(fds.length||tds.length?'':'<div class="empty">Día libre. Tocá + para anotar algo.</div>');
   out+=tds.map(x=>tareaRow(x)).join('');
   out+='</section>';
   return out;
@@ -429,8 +432,10 @@ function sheetEvento(id,preset){
    '<label class="f">Qué<input id="ev-titulo" name="titulo" required value="'+esc(e.titulo||'')+'" placeholder="Ej: Reunión con cliente"></label>'+
    '<div class="f2"><label class="f">Día<input id="ev-fecha" name="fecha" type="date" required value="'+esc(e.fecha||todayISO())+'"></label><label class="f">Hora (opcional)<input id="ev-hora" name="hora" type="time" value="'+esc(e.hora||'')+'"></label></div>'+
    '<div class="f2"><label class="f">Repetir<select id="ev-repite" name="repite">'+opts(REPITE,e.repite||'NO')+'</select></label><label class="f">Avisarme<select id="ev-aviso" name="aviso">'+opts(AVISO_EV,e.aviso!=null?e.aviso:avCfg().eventoMin)+'</select></label></div>'+
+   '<label class="f">Lugar (opcional)<input id="ev-lugar" name="lugar" value="'+esc(e.lugar||'')+'" placeholder="Ej: Sanatorio Parque, Rosario"></label>'+
+   (e.lugar?'<a class="btn btn-line" href="'+esc(mapsUrl(e.lugar))+'" target="_blank" rel="noopener">'+pinSvg+'Cómo llegar (Google Maps)</a>':'')+
    '<label class="f">Nota (opcional)<input id="ev-nota" name="nota" value="'+esc(e.nota||'')+'"></label>'+
-   '<button class="btn" style="background:var(--blue);color:var(--bg)" type="submit">Guardar</button>'+(id?gcalBtn({titulo:e.titulo,fecha:e.fecha,hora:e.hora,detalle:e.nota,recur:e.repite&&e.repite!=='NO'?e.repite:null}):'')+delBtn('eventos',id)+'</form>'+
+   '<button class="btn" style="background:var(--blue);color:var(--bg)" type="submit">Guardar</button>'+(id?gcalBtn({titulo:e.titulo,fecha:e.fecha,hora:e.hora,detalle:e.nota,lugar:e.lugar,recur:e.repite&&e.repite!=='NO'?e.repite:null}):'')+delBtn('eventos',id)+'</form>'+
    (id||NP?'':'<p class="note" style="margin:0">Después de guardarlo vas a poder mandarlo a Google Calendar para que te suene la alerta.</p>'));
 }
 function sheetVenc(id,preset){
@@ -886,7 +891,7 @@ function hoySection(){
     rows.push('<div class="item" style="gap:10px;background:#2A1F17"><span class="ico" style="width:36px;height:36px;border-radius:12px;background:var(--orange);color:#1E140B">'+ICON.warn+'</span><button class="item-main" data-act="venc" data-id="'+v.id+'"><span class="col"><span style="font-weight:700" class="ellip">'+esc(v.titulo)+(v.monto?' · '+money(v.monto):'')+'</span><span style="font-size:12px;font-weight:700;color:'+(n<0?'var(--red)':'var(--orange)')+'">'+esc(n<0?cuando(n):'Vence hoy')+'</span></span></button><button class="btn btn-sm" style="background:var(--orange);color:var(--ink)" data-act="pagar" data-id="'+v.id+'">Ya pagué</button></div>')});
   S.fechas.filter(f=>fechaOn(f,t)).forEach(f=>rows.push('<button class="item" style="border:0;text-align:left;width:100%;background:#231C33" data-act="fecha" data-id="'+f.id+'"><span class="ico" style="width:36px;height:36px;border-radius:12px;background:var(--violet);color:var(--violet-ink)">'+ICON.gift+'</span><span class="col" style="flex:1"><span style="font-weight:700">'+esc(f.titulo)+'</span><span style="font-size:12px;font-weight:700;color:var(--violet)">Hoy'+(f.anio?' · cumple '+(new Date().getFullYear()-f.anio):'')+'</span></span></button>'));
   S.eventos.filter(e=>occursOn(e,t)).sort((a,b)=>(a.hora||'')<(b.hora||'')?-1:1).forEach(e=>{const past=e.hora&&e.hora<hm;
-    rows.push('<button class="item" style="border:0;text-align:left;width:100%;opacity:'+(past?.5:1)+'" data-act="evento" data-id="'+e.id+'"><span class="num" style="width:52px;flex-shrink:0;font-size:14px;font-weight:800;color:var(--blue)">'+esc(e.hora||'Todo el día')+'</span><span class="col" style="flex:1"><span style="font-weight:700" class="ellip">'+esc(e.titulo)+'</span>'+(e.nota?'<span class="muted ellip" style="font-size:12px">'+esc(e.nota)+'</span>':'')+'</span></button>')});
+    rows.push('<div class="item" style="gap:8px;opacity:'+(past?.5:1)+'"><button class="item-main" data-act="evento" data-id="'+e.id+'"><span class="num" style="width:52px;flex-shrink:0;font-size:14px;font-weight:800;color:var(--blue)">'+esc(e.hora||'Todo el día')+'</span><span class="col" style="flex:1"><span style="font-weight:700" class="ellip">'+esc(e.titulo)+'</span>'+(e.lugar||e.nota?'<span class="muted ellip" style="font-size:12px">'+esc([e.lugar?'en '+e.lugar:'',e.nota||''].filter(Boolean).join(' · '))+'</span>':'')+'</span></button>'+mapsIco(e.lugar)+'</div>')});
   S.tareas.filter(x=>!x.hecha&&x.fecha&&x.fecha<=t).sort(tareaOrd).forEach(x=>rows.push(tareaRow(x)));
   const manN=S.eventos.filter(e=>occursOn(e,man)).length+S.tareas.filter(x=>!x.hecha&&x.fecha===man).length+S.venc.filter(v=>!v.pagado&&v.fecha===man).length+S.fechas.filter(f=>fechaOn(f,man)).length;
   const sinFecha=S.tareas.filter(x=>!x.hecha&&!x.fecha).length;
@@ -953,7 +958,7 @@ function buildNotifs(){
       let at,body;
       if(e.hora){at=new Date(atTime(s,e.hora).getTime()-av*60000);body=(av>=1440?'Mañana':av===0?'Ahora':'Hoy')+' a las '+e.hora}
       else{at=atTime(av>=1440?addDaysISO(s,-1):s,cfg.hora);body=av>=1440?'Mañana, todo el día':'Hoy, todo el día'}
-      if(e.nota)body+=' · '+e.nota;push(at,e.titulo,body,'agenda',s)}});
+      if(e.lugar)body+=' · en '+e.lugar;if(e.nota)body+=' · '+e.nota;push(at,e.titulo,body,'agenda',s)}});
   // vencimientos
   S.venc.filter(v=>!v.pagado&&v.fecha).forEach(v=>{const m=v.monto?' · '+money(v.monto):'';
     if(v.fecha<t0){for(let i=0;i<=6;i++)push(atTime(addDaysISO(t0,i),cfg.hora),'Vencido: '+v.titulo,'Venció el '+fmtDate(v.fecha)+m+'. Tocá para marcarlo pagado.','avisos');return}
@@ -1205,7 +1210,7 @@ function sheetConfirmar(){
 async function vozGuardar(){
   const r=vzPend;if(!r||faltaDato(r))return;let k,data,msg;
   if(r.tipo==='tarea'){k='tareas';data={titulo:r.titulo,fecha:r.fecha||'',hora:r.fecha?(r.hora||''):'',prioridad:'normal',nota:r.lugar||'',hecha:false};msg='Tarea anotada'}
-  if(r.tipo==='evento'){k='eventos';data={titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',aviso:avCfg().eventoMin,nota:r.lugar||''};msg='Evento agendado'}
+  if(r.tipo==='evento'){k='eventos';data={titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',aviso:avCfg().eventoMin,lugar:r.lugar||'',nota:''};msg='Evento agendado'}
   if(r.tipo==='venc'){k='venc';data={titulo:r.titulo,fecha:r.fecha,monto:r.monto||null,repite:r.repite||'NO',pagado:false};msg='Vencimiento anotado'}
   if(r.tipo==='fecha'){k='fechas';data={titulo:r.titulo,dia:r.dia,mes:r.mes,anio:null};msg='Fecha guardada'}
   const ok=await safe(()=>store.add(k,data),msg);if(ok){vzPend=null;closeSheet();hablar(msg+': '+r.titulo)}
@@ -1213,7 +1218,7 @@ async function vozGuardar(){
 function vozEditar(){
   const r=vzPend;if(!r)return;
   if(r.tipo==='tarea')return sheetTarea(null,{titulo:r.titulo,fecha:r.fecha||'',hora:r.hora||''});
-  if(r.tipo==='evento')return sheetEvento(null,{titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',nota:r.lugar||''});
+  if(r.tipo==='evento')return sheetEvento(null,{titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',lugar:r.lugar||''});
   if(r.tipo==='venc')return sheetVenc(null,{titulo:r.titulo,fecha:r.fecha||'',monto:r.monto,repite:r.repite&&r.repite!=='NO'?r.repite:'MONTHLY'});
   if(r.tipo==='fecha')return sheetFecha(null,{titulo:r.titulo,dia:r.dia,mes:r.mes});
 }
@@ -1233,8 +1238,8 @@ function responderBuscar(term){
   S.venc.forEach(v=>{const p=sc(v.titulo);if(p)cand.push({p:p+(v.pagado?0:.5),act:'venc',id:v.id,c:'var(--orange)',t:v.titulo,
     m:v.pagado?'Pagado':cuando(daysUntil(v.fecha))+' · '+longDate(v.fecha)+(v.monto?' · '+money(v.monto):''),
     voz:v.pagado?v.titulo+' ya está pagado':v.titulo+(daysUntil(v.fecha)<0?' venció el ':' vence el ')+longDate(v.fecha)+', '+cuando(daysUntil(v.fecha)).toLowerCase()+(v.monto?', son '+Math.round(v.monto)+' pesos':'')+(v.repite==='MONTHLY'?'. Se repite todos los meses':v.repite==='YEARLY'?'. Se repite todos los años':'')})});
-  S.eventos.forEach(e=>{const p=sc(e.titulo,e.nota);if(!p)return;const nx=proximaVez(e);cand.push({p:p+(nx?.4:0),act:'evento',id:e.id,c:'var(--blue)',t:e.titulo,
-    m:nx?longDate(nx)+(e.hora?' · '+e.hora:''):'Ya pasó',voz:nx?e.titulo+': '+(nx===t?'hoy':daysUntil(nx)===1?'mañana':'el '+longDate(nx))+(e.hora?' a las '+e.hora:''):e.titulo+' ya pasó, fue el '+longDate(e.fecha)})});
+  S.eventos.forEach(e=>{const p=sc(e.titulo,e.nota,e.lugar);if(!p)return;const nx=proximaVez(e);cand.push({p:p+(nx?.4:0),act:'evento',id:e.id,c:'var(--blue)',t:e.titulo,
+    m:nx?longDate(nx)+(e.hora?' · '+e.hora:''):'Ya pasó',voz:nx?e.titulo+': '+(nx===t?'hoy':daysUntil(nx)===1?'mañana':'el '+longDate(nx))+(e.hora?' a las '+e.hora:'')+(e.lugar?', en '+e.lugar:''):e.titulo+' ya pasó, fue el '+longDate(e.fecha)})});
   S.fechas.forEach(f=>{const p=sc(f.titulo);if(!p)return;const pr=iso(nextFecha(f));const n=daysUntil(pr);cand.push({p:p+.3,act:'fecha',id:f.id,c:'var(--violet)',t:f.titulo,
     m:longDate(pr)+' · '+(n===0?'hoy':'faltan '+n+' días'),voz:f.titulo+': '+(n===0?'es hoy':'es el '+f.dia+' de '+MESES[f.mes-1]+', faltan '+n+' días')+(f.anio?'. Cumple '+(parseISO(pr).getFullYear()-f.anio):'')})});
   S.tareas.forEach(x=>{const p=sc(x.titulo,x.nota);if(p)cand.push({p:p+(x.hecha?0:.2),act:'tarea',id:x.id,c:'var(--lime)',t:x.titulo,
@@ -1277,7 +1282,7 @@ function buscar(q){
   const g=[];
   const add=(titulo,color,items)=>{if(items.length)g.push({titulo,color,items})};
   add('Tareas','var(--lime)',S.tareas.filter(x=>hit(x.titulo,x.nota)).sort((a,b)=>(a.hecha?1:0)-(b.hecha?1:0)).map(x=>({act:'tarea',id:x.id,t:x.titulo,m:(x.hecha?'Hecha':'Pendiente')+(x.fecha?' · '+fmtDate(x.fecha):'')})));
-  add('Agenda','var(--blue)',S.eventos.filter(x=>hit(x.titulo,x.nota)).sort((a,b)=>a.fecha<b.fecha?1:-1).map(x=>({act:'evento',id:x.id,t:x.titulo,m:fmtDate(x.fecha)+(x.hora?' · '+x.hora:'')+(x.repite&&x.repite!=='NO'?' · '+repLabel(x.repite).toLowerCase():'')})));
+  add('Agenda','var(--blue)',S.eventos.filter(x=>hit(x.titulo,x.nota,x.lugar)).sort((a,b)=>a.fecha<b.fecha?1:-1).map(x=>({act:'evento',id:x.id,t:x.titulo,m:fmtDate(x.fecha)+(x.hora?' · '+x.hora:'')+(x.repite&&x.repite!=='NO'?' · '+repLabel(x.repite).toLowerCase():'')})));
   add('Vencimientos','var(--orange)',S.venc.filter(x=>hit(x.titulo,num(x.monto))).map(x=>({act:'venc',id:x.id,t:x.titulo,m:(x.pagado?'Pagado':'Vence el '+fmtDate(x.fecha))+(x.monto?' · '+money(x.monto):'')})));
   add('Fechas importantes','var(--violet)',S.fechas.filter(x=>hit(x.titulo)).map(x=>({act:'fecha',id:x.id,t:x.titulo,m:x.dia+' de '+MESES[x.mes-1]})));
   add('Tickets','var(--teal)',S.tickets.filter(x=>hit(x.razon,x.cuit,fmtCuit(x.cuit),x.rubro,num(x.monto),TIPOS[x.tipo],x.nro)).sort((a,b)=>a.fecha<b.fecha?1:-1).map(x=>({act:'ticket',id:x.id,t:x.razon||'CUIT '+fmtCuit(x.cuit),m:fmtDate(x.fecha)+' · '+money(x.monto)+' · '+x.rubro})));
@@ -1474,7 +1479,7 @@ document.addEventListener('submit',async e=>{
     if(cuit.length!==11)return toast('El CUIT tiene que tener 11 números');if(monto==null)return toast('Revisá el monto');
     k='tickets';data={cuit,razon:fd.razon.trim(),tipo:fd.tipo,pv:fd.pv.replace(/\D/g,'').padStart(4,'0'),nro:fd.nro.replace(/\D/g,'').padStart(8,'0'),fecha:fd.fecha,monto,rubro:fd.rubro};
     if(!fd.pv)data.pv='';if(!fd.nro)data.nro='';ls.set('rubro',fd.rubro);if(!id){data.cargado=false;S.tkMonth=fd.fecha.slice(0,7)}msg='Ticket guardado'}
-  if(kind==='evento'){k='eventos';data={titulo:fd.titulo.trim(),fecha:fd.fecha,hora:fd.hora||'',repite:fd.repite||'NO',aviso:Number(fd.aviso),nota:fd.nota.trim()};msg='Recordatorio guardado'}
+  if(kind==='evento'){k='eventos';data={titulo:fd.titulo.trim(),fecha:fd.fecha,hora:fd.hora||'',repite:fd.repite||'NO',aviso:Number(fd.aviso),lugar:(fd.lugar||'').trim(),nota:fd.nota.trim()};msg='Recordatorio guardado'}
   if(kind==='venc'){k='venc';data={titulo:fd.titulo.trim(),fecha:fd.fecha,monto:parseMoney(fd.monto),repite:fd.repite};if(!id)data.pagado=false;msg='Vencimiento guardado'}
   if(kind==='voztxt'){const tx=(fd.texto||'').trim();if(tx)procesarFrase(tx);return}
   if(kind==='qtarea'){const ti=(fd.titulo||'').trim();if(!ti)return;{const pr=parseFrase(ti);if(pr.tipo==='consulta')return responder(pr.consulta,pr.term);if(pr.tipo!=='tarea'||pr.fecha){vzPend=pr;return sheetConfirmar()}}const ok=await safe(()=>store.add('tareas',{titulo:ti,fecha:'',hora:'',prioridad:'normal',nota:'',hecha:false}),'Tarea anotada');if(ok){if(sheetOpen)closeSheet();const el=document.getElementById('qt-in');if(el){el.value='';el.focus()}}return}
