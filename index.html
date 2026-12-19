@@ -879,7 +879,7 @@ const tareaOrd=(a,b)=>((a.prioridad==='alta'?0:1)-(b.prioridad==='alta'?0:1))||(
 const checkSvg='<svg viewBox="0 0 24 24" width="16" height="16" style="fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round"><path d="M5 12.5 10 17l9-10"/></svg>';
 function tareaRow(t,opts){
   opts=opts||{};const n=t.fecha?daysUntil(t.fecha):null;
-  const meta=[];if(t.fecha)meta.push(n<0?'Atrasada ('+fmtDate(t.fecha).slice(0,5)+')':n===0?'Hoy':n===1?'Mañana':longDate(t.fecha));if(t.hora)meta.push(t.hora);if(t.nota)meta.push(t.nota);
+  const meta=[];if(t.fecha)meta.push(n<0?'Atrasada ('+fmtDate(t.fecha).slice(0,5)+')':n===0?'Hoy':n===1?'Mañana':longDate(t.fecha));if(t.hora)meta.push(t.hora);if(t.items&&t.items.length)meta.push(t.items.filter(x=>x.h).length+' de '+t.items.length+' ítems');if(t.nota)meta.push(t.nota);
   const metaCol=t.hecha?'var(--muted)':n!=null&&n<0?'var(--red)':n===0?'var(--lime)':'var(--muted)';
   return '<div class="item" style="gap:10px;opacity:'+(t.hecha?.55:1)+'"><button class="tcheck'+(t.hecha?' on':'')+'" data-act="tcheck" data-id="'+t.id+'" aria-label="'+(t.hecha?'Marcar como pendiente: ':'Marcar como hecha: ')+esc(t.titulo)+'">'+(t.hecha?checkSvg:'')+'</button>'+
    '<button class="item-main" data-act="tarea" data-id="'+t.id+'"><span class="col"><span style="font-weight:700;'+(t.hecha?'text-decoration:line-through':'')+'" class="ellip">'+(t.prioridad==='alta'&&!t.hecha?'<span class="prio" aria-label="Importante"></span>':'')+esc(t.titulo)+'</span>'+(meta.length?'<span class="ellip" style="font-size:12px;font-weight:600;color:'+metaCol+'">'+esc(meta.join(' · '))+'</span>':'')+'</span></button></div>';
@@ -920,11 +920,17 @@ function vTareas(){
 }
 function sheetTarea(id,preset){
   const x=id?S.tareas.find(z=>z.id===id):Object.assign({prioridad:'normal'},preset||{});if(!x)return;
+  if(!id)S.taDraft=(preset&&preset.items)||S.taDraft||[];S.taOpen=id||null;
+  const its=id?(x.items||[]):S.taDraft;const hechos=its.filter(z=>z.h).length;
+  const itemsHtml='<section class="card" style="display:flex;flex-direction:column;gap:8px"><div class="between"><b>Ítems</b>'+(its.length?'<span class="muted" style="font-size:13px;font-weight:700">'+hechos+' de '+its.length+'</span>':'')+'</div>'+
+    its.map((z,k)=>'<div class="row" style="gap:10px"><button type="button" class="tcheck'+(z.h?' on':'')+'" data-act="titem" data-id="'+(id||'')+'" data-i="'+k+'" aria-label="'+(z.h?'Desmarcar ':'Marcar ')+esc(z.t)+'">'+(z.h?checkSvg:'')+'</button><span style="flex:1;'+(z.h?'text-decoration:line-through;color:var(--muted)':'')+'">'+esc(z.t)+'</span><button type="button" class="link" style="color:var(--muted)" data-act="titem-x" data-id="'+(id||'')+'" data-i="'+k+'" aria-label="Quitar '+esc(z.t)+'">Quitar</button></div>').join('')+
+    '<div class="row" style="gap:8px"><input id="ta-item" placeholder="Agregar ítem" autocomplete="off" style="flex:1;min-width:0;min-height:44px;border-radius:12px;background:var(--surface2);border:1px solid var(--line);padding:0 12px;color:var(--fg);font-size:15px"><button type="button" class="btn btn-sm btn-ghost" data-act="titem-add" data-id="'+(id||'')+'" aria-label="Agregar ítem">'+ICON.plus+'</button><button type="button" class="btn btn-sm btn-ghost" data-act="titem-voz" data-id="'+(id||'')+'" aria-label="Agregar ítems por voz">'+micSvg.replace('<svg','<svg width="18" height="18" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"')+'</button></div></section>';
   openSheet(id?'Editar tarea':'Nueva tarea','<form data-form="tarea" data-id="'+(id||'')+'">'+
    '<label class="f">Qué hay que hacer<input id="ta-titulo" name="titulo" required value="'+esc(x.titulo||'')+'" placeholder="Ej: Llamar al plomero"></label>'+
    '<div class="f2"><label class="f">Para cuándo (opcional)<input id="ta-fecha" name="fecha" type="date" value="'+esc(x.fecha||'')+'"></label><label class="f">Hora (opcional)<input id="ta-hora" name="hora" type="time" value="'+esc(x.hora||'')+'"></label></div>'+
    '<div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chip" data-act="tquick" data-d="0" style="border:0;min-height:36px">Hoy</button><button type="button" class="chip" data-act="tquick" data-d="1" style="border:0;min-height:36px">Mañana</button><button type="button" class="chip" data-act="tquick" data-d="7" style="border:0;min-height:36px">En una semana</button><button type="button" class="chip" data-act="tquick" data-d="" style="border:0;min-height:36px">Sin fecha</button></div>'+
    '<label class="f">Prioridad<select id="ta-prio" name="prioridad">'+opts(PRIOS,x.prioridad||'normal')+'</select></label>'+
+   itemsHtml+
    '<label class="f">Nota (opcional)<input id="ta-nota" name="nota" value="'+esc(x.nota||'')+'"></label>'+
    '<button class="btn btn-lime" type="submit">Guardar</button>'+(id?'<button type="button" class="btn btn-line" data-act="tcheck" data-id="'+id+'" data-close="1">'+(x.hecha?'Marcar como pendiente':'Marcar como hecha')+'</button>':'')+delBtn('tareas',id)+'</form>');
 }
@@ -942,7 +948,7 @@ function sheetQuick(){
 const CAP=window.capacitorExports||null;
 const isNative=!!(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform());
 const NP=isNative&&CAP?{LN:CAP.registerPlugin('LocalNotifications'),FS:CAP.registerPlugin('Filesystem'),SH:CAP.registerPlugin('Share'),BIO:CAP.registerPlugin('NativeBiometric')}:null;
-const AV_DEF={on:true,hora:'09:00',vencDias:2,fechaDias:3,eventoMin:30,resumen:true,resumenHora:'08:00',sueldo:true,pend:true,pendHora:'19:00'};
+const AV_DEF={on:true,hora:'09:00',vencDias:2,fechaDias:3,eventoMin:30,resumen:true,resumenHora:'08:00',sueldo:true,pend:true,pendHora:'19:00',alarma:true};
 const avCfg=()=>Object.assign({},AV_DEF,ls.get('avisos',{}));
 const AVISO_EV=[['-1','Sin aviso'],['0','A la hora'],['15','15 minutos antes'],['30','30 minutos antes'],['60','1 hora antes'],['120','2 horas antes'],['1440','1 día antes']];
 let notifPerm=null,exactPerm=null;
@@ -951,19 +957,19 @@ function addDaysISO(s,n){const d=parseISO(s);d.setDate(d.getDate()+n);return iso
 function buildNotifs(){
   const cfg=avCfg();if(!cfg.on)return[];
   const now=new Date();const t0=todayISO();const H=45;const out=[];
-  const push=(at,title,body,view,day)=>{if(at>now)out.push({at,title,body,view,day})};
+  const push=(at,title,body,view,day,al)=>{if(at>now)out.push({at,title,body,view,day,al:!!al})};
   // eventos
   S.eventos.forEach(e=>{const av=e.aviso!=null?Number(e.aviso):cfg.eventoMin;if(av<0)return;
     for(let i=-1;i<=H;i++){const s=addDaysISO(t0,i);if(!occursOn(e,s))continue;
       let at,body;
       if(e.hora){at=new Date(atTime(s,e.hora).getTime()-av*60000);body=(av>=1440?'Mañana':av===0?'Ahora':'Hoy')+' a las '+e.hora}
       else{at=atTime(av>=1440?addDaysISO(s,-1):s,cfg.hora);body=av>=1440?'Mañana, todo el día':'Hoy, todo el día'}
-      if(e.lugar)body+=' · en '+e.lugar;if(e.nota)body+=' · '+e.nota;push(at,e.titulo,body,'agenda',s)}});
+      if(e.lugar)body+=' · en '+e.lugar;if(e.nota)body+=' · '+e.nota;push(at,e.titulo,body,'agenda',s,true)}});
   // vencimientos
   S.venc.filter(v=>!v.pagado&&v.fecha).forEach(v=>{const m=v.monto?' · '+money(v.monto):'';
-    if(v.fecha<t0){for(let i=0;i<=6;i++)push(atTime(addDaysISO(t0,i),cfg.hora),'Vencido: '+v.titulo,'Venció el '+fmtDate(v.fecha)+m+'. Tocá para marcarlo pagado.','avisos');return}
+    if(v.fecha<t0){for(let i=0;i<=6;i++)push(atTime(addDaysISO(t0,i),cfg.hora),'Vencido: '+v.titulo,'Venció el '+fmtDate(v.fecha)+m+'. Tocá para marcarlo pagado.','avisos',null,true);return}
     if(cfg.vencDias>0)push(atTime(addDaysISO(v.fecha,-cfg.vencDias),cfg.hora),'Vence en '+cfg.vencDias+(cfg.vencDias===1?' día':' días')+': '+v.titulo,'El '+fmtDate(v.fecha)+m,'avisos');
-    push(atTime(v.fecha,cfg.hora),'Vence hoy: '+v.titulo,(v.monto?money(v.monto)+'. ':'')+'Cuando lo pagues, tocá "Ya pagué".','avisos')});
+    push(atTime(v.fecha,cfg.hora),'Vence hoy: '+v.titulo,(v.monto?money(v.monto)+'. ':'')+'Cuando lo pagues, tocá "Ya pagué".','avisos',null,true)});
   // fechas importantes
   S.fechas.forEach(f=>{const p=iso(nextFecha(f));const edad=f.anio?' (cumple '+(parseISO(p).getFullYear()-f.anio)+')':'';
     if(cfg.fechaDias>0)push(atTime(addDaysISO(p,-cfg.fechaDias),cfg.hora),'En '+cfg.fechaDias+(cfg.fechaDias===1?' día':' días')+': '+f.titulo,longDate(p)+edad,'fechas');
@@ -972,8 +978,11 @@ function buildNotifs(){
   const emp=ls.get('empleada',null);
   if(emp&&cfg.sueldo){for(let k=0;k<2;k++){const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+k);const y=d.getFullYear(),mo=d.getMonth();
     const prev=MESES[(mo+11)%12];const nom=String(emp.nombre||'').split(' ')[0]||'la empleada';
-    push(atTime(iso(new Date(y,mo,1)),cfg.hora),'Sueldo de '+nom,'Liquidá '+prev+' y armá el recibo en ARCA.','sueldo');
-    push(atTime(iso(new Date(y,mo,8)),cfg.hora),'El 10 vence el VEP de casas particulares','Pagalo antes del 10 para no tener recargos.','sueldo')}}
+    const perPrev=iso(new Date(y,mo-1,1)).slice(0,7);const yaRecibo=ls.get('recibos',[]).some(r=>r.periodo===perPrev);
+    if(!yaRecibo){push(atTime(iso(new Date(y,mo,1)),cfg.hora),'Sueldo de '+nom+': '+prev,'Hacé el recibo de '+prev+' en la app y cargalo en ARCA.','sueldo',null,true);
+      push(atTime(iso(new Date(y,mo,5)),cfg.hora),'¿Ya le pagaste a '+nom+'?','Todavía no hiciste el recibo de '+prev+'. Tocá para hacerlo.','sueldo',null,true)}
+    push(atTime(iso(new Date(y,mo,8)),cfg.hora),'El 10 vence el VEP de '+nom,'Pagalo antes del 10 para no tener recargos.','sueldo',null,true);
+    push(atTime(iso(new Date(y,mo,10)),cfg.hora),'Hoy vence el VEP de '+nom,'Si ya lo pagaste, ignorá este aviso.','sueldo',null,true)}}
   // tareas con fecha
   S.tareas.filter(x=>!x.hecha&&x.fecha&&x.fecha>=t0).forEach(x=>push(atTime(x.fecha,x.hora||cfg.hora),'Tarea: '+x.titulo,x.hora?'Hoy a las '+x.hora:(x.nota||'Para hoy'),'tareas'));
   // resumen diario
@@ -994,9 +1003,9 @@ function scheduleSoon(){if(!NP)return;clearTimeout(schedT);schedT=setTimeout(sch
 async function scheduleNow(force){
   if(!NP)return;
   try{const st=await NP.LN.checkPermissions();notifPerm=st.display;if(notifPerm!=='granted')return;
-    const list=buildNotifs();const sig=JSON.stringify(list.map(n=>[+n.at,n.title,n.body]));if(!force&&sig===lastSig)return;
+    const cfg=avCfg();const list=buildNotifs();const sig=JSON.stringify(list.map(n=>[+n.at,n.title,n.body]));if(!force&&sig===lastSig)return;
     const pend=await NP.LN.getPending();if(pend.notifications&&pend.notifications.length)await NP.LN.cancel({notifications:pend.notifications.map(n=>({id:n.id}))});
-    if(list.length)await NP.LN.schedule({notifications:list.map((n,i)=>({id:i+1,title:n.title,body:n.body,largeBody:n.body,channelId:'ordenado',smallIcon:'ic_stat_ordenado',iconColor:'#C6F36B',schedule:{at:n.at,allowWhileIdle:true},extra:{view:n.view,day:n.day||null}}))});
+    if(list.length)await NP.LN.schedule({notifications:list.map((n,i)=>({id:i+1,title:n.title,body:n.body,largeBody:n.body,channelId:n.al&&cfg.alarma?'alarmas':'ordenado',actionTypeId:n.al?'ORD_ALARMA':undefined,smallIcon:'ic_stat_ordenado',iconColor:'#C6F36B',schedule:{at:n.at,allowWhileIdle:true},extra:{view:n.view,day:n.day||null,t:n.title,b:n.body}}))});
     lastSig=sig;
   }catch(e){console.log('avisos',e)}
 }
@@ -1004,7 +1013,11 @@ async function initNative(){
   if(!NP)return;
   document.documentElement.classList.add('native');
   try{await NP.LN.createChannel({id:'ordenado',name:'Avisos de Ordenado',description:'Vencimientos, agenda y fechas importantes',importance:4,visibility:1,vibration:true})}catch(e){}
-  try{NP.LN.addListener('localNotificationActionPerformed',a=>{const x=(a&&a.notification&&a.notification.extra)||{};if(sheetOpen)closeSheet(true);if(x.day){S.selDay=x.day;const d=parseISO(x.day);S.calY=d.getFullYear();S.calM=d.getMonth()}if(x.view&&VIEWS[x.view])go(x.view)})}catch(e){}
+  try{await NP.LN.createChannel({id:'alarmas',name:'Alarmas de Ordenado',description:'Turnos, pagos y sueldo: aparecen arriba de la pantalla con sonido',importance:5,visibility:1,vibration:true,lights:true,lightColor:'#C6F36B'})}catch(e){}
+  try{await NP.LN.registerActionTypes({types:[{id:'ORD_ALARMA',actions:[{id:'posponer',title:'Recordame en 10 min'},{id:'listo',title:'Listo'}]}]})}catch(e){}
+  try{NP.LN.addListener('localNotificationActionPerformed',a=>{const x=(a&&a.notification&&a.notification.extra)||{};
+    if(a&&a.actionId==='listo')return;
+    if(a&&a.actionId==='posponer'){NP.LN.schedule({notifications:[{id:5000+Math.floor(Math.random()*3000),title:x.t||(a.notification&&a.notification.title)||'Ordenado',body:x.b||(a.notification&&a.notification.body)||'',channelId:'alarmas',actionTypeId:'ORD_ALARMA',smallIcon:'ic_stat_ordenado',iconColor:'#C6F36B',schedule:{at:new Date(Date.now()+600000),allowWhileIdle:true},extra:x}]}).catch(()=>{});return}if(sheetOpen)closeSheet(true);if(x.day){S.selDay=x.day;const d=parseISO(x.day);S.calY=d.getFullYear();S.calM=d.getMonth()}if(x.view&&VIEWS[x.view])go(x.view)})}catch(e){}
   try{notifPerm=(await NP.LN.checkPermissions()).display}catch(e){}
   try{exactPerm=(await NP.LN.checkExactNotificationSetting()).exact_alarm}catch(e){}
   document.addEventListener('visibilitychange',async()=>{if(document.visibilityState==='visible'){try{notifPerm=(await NP.LN.checkPermissions()).display;exactPerm=(await NP.LN.checkExactNotificationSetting()).exact_alarm}catch(e){}render();scheduleNow()}});
@@ -1048,6 +1061,7 @@ function sheetAjustes(){
    '<label class="f">Hora del resumen<input id="aj-rh" name="resumenHora" type="time" value="'+esc(c.resumenHora)+'"></label>'+
    '<label class="row" style="gap:10px;font-size:14px;font-weight:600;min-height:44px"><input id="aj-pe" type="checkbox" name="pend" style="width:22px;height:22px;accent-color:#C6F36B"'+(c.pend?' checked':'')+'>Recordarme los pendientes todos los días</label>'+
    '<label class="f">Hora del recordatorio de pendientes<input id="aj-ph" name="pendHora" type="time" value="'+esc(c.pendHora)+'"></label>'+
+   '<label class="row" style="gap:10px;font-size:14px;font-weight:600;min-height:44px"><input id="aj-al" type="checkbox" name="alarma" style="width:22px;height:22px;accent-color:#C6F36B"'+(c.alarma?' checked':'')+'>Turnos, pagos y sueldo como alarma (aparecen arriba de la pantalla, con sonido)</label>'+
    '<label class="row" style="gap:10px;font-size:14px;font-weight:600;min-height:44px"><input id="aj-su" type="checkbox" name="sueldo" style="width:22px;height:22px;accent-color:#C6F36B"'+(c.sueldo?' checked':'')+'>Recordarme el sueldo y el VEP de la empleada</label>'+
    '<button class="btn btn-lime" type="submit">Guardar ajustes</button></form>'+
    '<h2>Respaldo</h2><div class="card"><div class="muted" style="font-size:13px">'+S.tickets.length+' tickets · '+S.tareas.length+' tareas · '+S.eventos.length+' eventos · '+S.venc.length+' vencimientos · '+S.fechas.length+' fechas</div><div class="muted" style="font-size:13px;margin-top:4px">'+(lb?'Último respaldo: '+fmtDate(iso(new Date(lb))):'Todavía no hiciste ningún respaldo')+'</div></div>'+
@@ -1061,7 +1075,17 @@ const VZ_NUM={un:1,uno:1,una:1,dos:2,tres:3,cuatro:4,cinco:5,seis:6,siete:7,ocho
 const VZ_MES={enero:1,febrero:2,marzo:3,abril:4,mayo:5,junio:6,julio:7,agosto:8,septiembre:9,setiembre:9,octubre:10,noviembre:11,diciembre:12};
 const VZ_DIA={domingo:0,lunes:1,martes:2,miercoles:3,jueves:4,viernes:5,sabado:6};
 function vzN(w){if(w==null)return null;w=String(w);if(/^\d+$/.test(w))return Number(w);return VZ_NUM[w]!=null?VZ_NUM[w]:null}
-function parseFrase(raw,hoyD){
+function splitItems(tx){
+  return String(tx||'').replace(/\b(punto y coma|coma)\b/gi,',').split(/\s*(?:,|;|\.|\s+y\s+|\s+e\s+|\s+despu[eé]s\s+|\s+tambi[eé]n\s+|\s+luego\s+|\s+otra cosa\s+)\s*/i)
+    .map(x=>x.replace(/^(?:y|e|tambi[eé]n|despu[eé]s|luego|otro|otra)\s+/i,'').trim()).filter(x=>x.length>1)
+    .flatMap(x=>{const w=x.split(/\s+/);const STOP=/^(de|del|la|el|los|las|al|a|en|con|para|por|un|una|unos|unas|mi|su|que|y|o|sin|lo)$/i;return (!/,/.test(tx)&&w.length>=3&&!w.some(z=>STOP.test(z)))?w:[x]})
+    .map(x=>x.charAt(0).toUpperCase()+x.slice(1));
+}
+function parseFrase(raw,hoyD,sinItems){
+  if(!sinItems){const o=String(raw||'').replace(/\s+/g,' ').trim();const tn=o.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+    const im=/\s*:\s*|[,\s]+(?:con\s+|que tiene\s+|que incluye\s+|y\s+)?(?:los\s+|las\s+)?(?:siguientes\s+)?(?:items|itemes|subtareas|pasos|elementos)\s*(?:que son|:)?\s*/.exec(tn);
+    if(im&&im.index>2&&tn.length===o.length){const head=o.slice(0,im.index),tail=o.slice(im.index+im[0].length);const its=splitItems(tail);
+      if(its.length){const r=parseFrase(head,hoyD,true);if(r.tipo!=='consulta'){r.tipo='tarea';r.items=its;r.texto=o;return r}}}}
   const hoy=hoyD?new Date(hoyD):new Date();hoy.setHours(0,0,0,0);
   const isoD=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
   const plus=n=>{const d=new Date(hoy);d.setDate(d.getDate()+n);return isoD(d)};
@@ -1191,7 +1215,7 @@ function procesarFrase(txt){
   vzPend=r;sheetConfirmar();
 }
 function resumenParsed(r){
-  const p=[];
+  const p=[];if(r.items&&r.items.length)p.push(r.items.length+(r.items.length===1?' ítem':' ítems'));
   if(r.tipo==='fecha'){if(r.dia)p.push(r.dia+' de '+MESES[r.mes-1]+', todos los años');else p.push('Falta la fecha')}
   else{if(r.fecha)p.push(longDate(r.fecha));else if(r.tipo==='evento')p.push('Hoy');else if(r.tipo==='venc')p.push('Falta la fecha');else p.push('Sin fecha');
     if(r.hora)p.push('a las '+r.hora);if(r.lugar)p.push('en '+r.lugar);if(r.monto)p.push(money(r.monto));if(r.repite&&r.repite!=='NO')p.push(repLabel(r.repite).toLowerCase())}
@@ -1203,13 +1227,13 @@ function sheetConfirmar(){
   openSheet('¿Lo anoto así?','<p class="note" style="margin:0">Escuché: “'+esc(r.texto)+'”</p>'+
    '<div class="seg" role="group" aria-label="Tipo">'+VZ_TIPOS.map(x=>'<button data-act="vz-tipo" data-t="'+x[0]+'" aria-pressed="'+(x[0]===r.tipo)+'">'+x[1]+'</button>').join('')+'</div>'+
    '<div class="card" style="display:flex;flex-direction:column;gap:6px;border:1px solid var(--line)"><span class="eyebrow" style="font-size:11px;color:'+tp[2]+'">'+tp[1]+'</span><span style="font-size:20px;font-weight:800">'+esc(r.titulo)+'</span><span class="muted" style="font-size:14px;font-weight:600">'+esc(resumenParsed(r))+'</span></div>'+
-   (faltaDato(r)?'<p class="note" style="margin:0;color:var(--orange)">Me falta la fecha. Tocá "Completar" y elegila.</p>':'')+
+   (r.tipo==='tarea'?'<div class="card" style="display:flex;flex-direction:column;gap:6px"><b style="font-size:14px">Ítems</b>'+((r.items||[]).length?(r.items||[]).map((x,k)=>'<div class="between" style="gap:8px"><span>· '+esc(x)+'</span><button class="link" style="color:var(--muted)" data-act="vz-item-x" data-i="'+k+'" aria-label="Quitar '+esc(x)+'">Quitar</button></div>').join(''):'<span class="muted" style="font-size:13px">Sin ítems. Si la tarea tiene varias cosas, agregalas por voz.</span>')+'<button class="btn btn-ghost" data-act="vz-items">'+micSvg.replace('<svg','<svg width="18" height="18" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"')+'Agregar ítems por voz</button></div>':'')+(faltaDato(r)?'<p class="note" style="margin:0;color:var(--orange)">Me falta la fecha. Tocá "Completar" y elegila.</p>':'')+
    (faltaDato(r)?'<button class="btn btn-lime" data-act="vz-editar">Completar</button>':'<button class="btn btn-lime" data-act="vz-guardar">Guardar</button><button class="btn btn-line" data-act="vz-editar">Cambiar algo</button>')+
    '<button class="btn btn-ghost" data-act="vz-escuchar">'+micSvg.replace('<svg','<svg width="20" height="20" style="fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"')+'Volver a decirlo</button>');
 }
 async function vozGuardar(){
   const r=vzPend;if(!r||faltaDato(r))return;let k,data,msg;
-  if(r.tipo==='tarea'){k='tareas';data={titulo:r.titulo,fecha:r.fecha||'',hora:r.fecha?(r.hora||''):'',prioridad:'normal',nota:r.lugar||'',hecha:false};msg='Tarea anotada'}
+  if(r.tipo==='tarea'){k='tareas';data={titulo:r.titulo,fecha:r.fecha||'',hora:r.fecha?(r.hora||''):'',prioridad:'normal',nota:r.lugar||'',hecha:false,items:(r.items||[]).map(x=>({t:x,h:false}))};msg=r.items&&r.items.length?'Tarea con '+r.items.length+' ítems anotada':'Tarea anotada'}
   if(r.tipo==='evento'){k='eventos';data={titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',aviso:avCfg().eventoMin,lugar:r.lugar||'',nota:''};msg='Evento agendado'}
   if(r.tipo==='venc'){k='venc';data={titulo:r.titulo,fecha:r.fecha,monto:r.monto||null,repite:r.repite||'NO',pagado:false};msg='Vencimiento anotado'}
   if(r.tipo==='fecha'){k='fechas';data={titulo:r.titulo,dia:r.dia,mes:r.mes,anio:null};msg='Fecha guardada'}
@@ -1217,7 +1241,7 @@ async function vozGuardar(){
 }
 function vozEditar(){
   const r=vzPend;if(!r)return;
-  if(r.tipo==='tarea')return sheetTarea(null,{titulo:r.titulo,fecha:r.fecha||'',hora:r.hora||''});
+  if(r.tipo==='tarea')return sheetTarea(null,{titulo:r.titulo,fecha:r.fecha||'',hora:r.hora||'',items:(r.items||[]).map(x=>({t:x,h:false}))});
   if(r.tipo==='evento')return sheetEvento(null,{titulo:r.titulo,fecha:r.fecha||todayISO(),hora:r.hora||'',repite:r.repite||'NO',lugar:r.lugar||''});
   if(r.tipo==='venc')return sheetVenc(null,{titulo:r.titulo,fecha:r.fecha||'',monto:r.monto,repite:r.repite&&r.repite!=='NO'?r.repite:'MONTHLY'});
   if(r.tipo==='fecha')return sheetFecha(null,{titulo:r.titulo,dia:r.dia,mes:r.mes});
@@ -1410,7 +1434,19 @@ document.addEventListener('click',async e=>{
   if(act==='vz-editar')return vozEditar();
   if(act==='vz-repetir')return hablar(S.ultimaRespuesta);
   if(act==='lock-on'||act==='lock-off'){return toggleLock(act==='lock-on').then(()=>{if(sheetOpen)sheetAjustes()})}
-  if(act==='tarea')return sheetTarea(id);
+  if(act==='tarea'){if(!id)S.taDraft=[];return sheetTarea(id)}
+  if(act==='vz-items'){if(!vzPend)return;const tx=await escuchar();if(!tx)return toast('No te escuché. Probá de nuevo');vzPend.items=(vzPend.items||[]).concat(splitItems(tx));vzPend.tipo='tarea';return sheetConfirmar()}
+  if(act==='vz-item-x'){if(vzPend&&vzPend.items){vzPend.items.splice(Number(a.dataset.i),1);sheetConfirmar()}return}
+  if(act==='titem'||act==='titem-x'||act==='titem-add'||act==='titem-voz'){
+    const tid=a.dataset.id;const keepForm=()=>{const f=document.querySelector('form[data-form="tarea"]');return f?Object.fromEntries(new FormData(f).entries()):null};
+    const fv=keepForm();let list=tid?((S.tareas.find(z=>z.id===tid)||{}).items||[]).map(z=>Object.assign({},z)):S.taDraft;
+    if(act==='titem')list[Number(a.dataset.i)].h=!list[Number(a.dataset.i)].h;
+    if(act==='titem-x')list.splice(Number(a.dataset.i),1);
+    if(act==='titem-add'){const el=document.getElementById('ta-item');const v=(el&&el.value||'').trim();if(!v)return;splitItems(v).forEach(z=>list.push({t:z,h:false}))}
+    if(act==='titem-voz'){const tx=await escuchar();if(!tx)return toast('No te escuché. Probá de nuevo');splitItems(tx).forEach(z=>list.push({t:z,h:false}))}
+    if(tid){const tt=S.tareas.find(z=>z.id===tid);const allDone=list.length&&list.every(z=>z.h);const nh=list.length?allDone:tt.hecha;await store.update('tareas',tid,{items:list,hecha:nh,hechaEn:nh?(tt.hechaEn||Date.now()):null});if(allDone&&!tt.hecha&&act==='titem')toast('¡Completaste todos los ítems! Tarea hecha')}else S.taDraft=list;
+    sheetTarea(tid||null,tid?null:{titulo:fv&&fv.titulo,fecha:fv&&fv.fecha,hora:fv&&fv.hora,prioridad:fv&&fv.prioridad,nota:fv&&fv.nota,items:list});
+    if(!tid&&fv){}const inp=document.getElementById('ta-item');if(inp&&act==='titem-add')inp.focus();return}
   if(act==='tfilter'){S.tFilter=a.dataset.f;return render()}
   if(act==='tquick'){const el=document.getElementById('ta-fecha');if(el)el.value=a.dataset.d===''?'':addDaysISO(todayISO(),Number(a.dataset.d));return}
   if(act==='tcheck'){const x=S.tareas.find(z=>z.id===id);if(!x)return;if(a.dataset.close)closeSheet();return safe(()=>store.update('tareas',id,{hecha:!x.hecha,hechaEn:x.hecha?null:Date.now()}),x.hecha?'Vuelve a estar pendiente':'¡Hecha!')}
@@ -1425,7 +1461,7 @@ document.addEventListener('click',async e=>{
   if(act==='nube-entrar'||act==='nube-crear'||act==='nube-reset'){const em=document.getElementById('nb-mail');if(em)ls.set('nubeMail',em.value.trim());return authDo(act.slice(5))}
   if(act==='nube-salir'){if(delArm!==a){delArm=a;a.textContent='Tocá de nuevo para cerrar sesión';setTimeout(()=>{if(delArm===a){delArm=null;a.textContent='Cerrar sesión'}},3000);return}delArm=null;try{fbAuth.signOut()}catch(e){}return toast('Sesión cerrada. Tus datos siguen en este celu.')}
   if(act==='pedir-exacto')return pedirExacto();
-  if(act==='probar-aviso'){if(NP)NP.LN.schedule({notifications:[{id:9999,title:'Así te va a avisar Ordenado',body:'Los avisos están funcionando.',channelId:'ordenado',smallIcon:'ic_stat_ordenado',iconColor:'#C6F36B',schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true}}]}).then(()=>toast('En 5 segundos te llega un aviso')).catch(()=>toast('No se pudo programar'));return}
+  if(act==='probar-aviso'){if(NP)NP.LN.schedule({notifications:[{id:9999,title:'Así te va a avisar Ordenado',body:'Los avisos están funcionando. Probá "Recordame en 10 min".',channelId:avCfg().alarma?'alarmas':'ordenado',actionTypeId:'ORD_ALARMA',smallIcon:'ic_stat_ordenado',iconColor:'#C6F36B',schedule:{at:new Date(Date.now()+5000),allowWhileIdle:true}}]}).then(()=>toast('En 5 segundos te llega un aviso')).catch(()=>toast('No se pudo programar'));return}
   if(act==='pdf')return compartirRecibo(id);
   if(act==='export')return exportData();
   if(act==='empleada')return sheetEmpleada();
@@ -1466,7 +1502,7 @@ document.addEventListener('submit',async e=>{
     ls.set('empleada',{nombre:fd.nombre.trim(),cuil,categoria:fd.categoria,modalidad:fd.modalidad,forma:fd.forma,horasSem:Number(String(fd.horasSem).replace(',','.'))||0,sueldo:parseMoney(fd.sueldo),ingreso:fd.ingreso,zona:!!fd.zona,jubilada:!!fd.jubilada});
     ls.set('empleador',{nombre:fd.erNombre.trim(),cuit:fd.erCuit.replace(/\D/g,''),dom:fd.erDom.trim()});
     S.liqHoras=null;S.liqRemu=null;closeSheet();render();return toast('Datos guardados')}
-  if(kind==='ajustes'){ls.set('avisos',{on:!!fd.on,hora:fd.hora||'09:00',vencDias:Number(fd.vencDias),fechaDias:Number(fd.fechaDias),eventoMin:Number(fd.eventoMin),resumen:!!fd.resumen,resumenHora:fd.resumenHora||'08:00',sueldo:!!fd.sueldo,pend:!!fd.pend,pendHora:fd.pendHora||'19:00'});closeSheet();render();scheduleNow(true);return toast('Ajustes guardados')}
+  if(kind==='ajustes'){ls.set('avisos',{on:!!fd.on,hora:fd.hora||'09:00',vencDias:Number(fd.vencDias),fechaDias:Number(fd.fechaDias),eventoMin:Number(fd.eventoMin),resumen:!!fd.resumen,resumenHora:fd.resumenHora||'08:00',sueldo:!!fd.sueldo,pend:!!fd.pend,pendHora:fd.pendHora||'19:00',alarma:!!fd.alarma});closeSheet();render();scheduleNow(true);return toast('Ajustes guardados')}
   if(kind==='escala'){saveEscalaFromSheet();closeSheet();render();return toast('Valores actualizados')}
   if(kind==='liq'){const emp=ls.get('empleada',null);if(!emp)return;fd.sac=!!fd.sac;fd.aporte=!!fd.aporte;
     if(emp.forma==='mes'&&!(parseMoney(fd.remu)>0))return toast('Poné la remuneración del mes');
@@ -1483,7 +1519,7 @@ document.addEventListener('submit',async e=>{
   if(kind==='venc'){k='venc';data={titulo:fd.titulo.trim(),fecha:fd.fecha,monto:parseMoney(fd.monto),repite:fd.repite};if(!id)data.pagado=false;msg='Vencimiento guardado'}
   if(kind==='voztxt'){const tx=(fd.texto||'').trim();if(tx)procesarFrase(tx);return}
   if(kind==='qtarea'){const ti=(fd.titulo||'').trim();if(!ti)return;{const pr=parseFrase(ti);if(pr.tipo==='consulta')return responder(pr.consulta,pr.term);if(pr.tipo!=='tarea'||pr.fecha){vzPend=pr;return sheetConfirmar()}}const ok=await safe(()=>store.add('tareas',{titulo:ti,fecha:'',hora:'',prioridad:'normal',nota:'',hecha:false}),'Tarea anotada');if(ok){if(sheetOpen)closeSheet();const el=document.getElementById('qt-in');if(el){el.value='';el.focus()}}return}
-  if(kind==='tarea'){k='tareas';data={titulo:fd.titulo.trim(),fecha:fd.fecha||'',hora:fd.fecha?(fd.hora||''):'',prioridad:fd.prioridad||'normal',nota:(fd.nota||'').trim()};if(!id)data.hecha=false;msg='Tarea guardada'}
+  if(kind==='tarea'){k='tareas';data={titulo:fd.titulo.trim(),fecha:fd.fecha||'',hora:fd.fecha?(fd.hora||''):'',prioridad:fd.prioridad||'normal',nota:(fd.nota||'').trim()};if(!id){data.hecha=false;data.items=(S.taDraft||[]).slice();S.taDraft=[]}msg='Tarea guardada'}
   if(kind==='fecha'){k='fechas';const d=parseISO(fd.fecha);data={titulo:fd.titulo.trim(),dia:d.getDate(),mes:d.getMonth()+1,anio:fd.conAnio?d.getFullYear():null};msg='Fecha guardada'}
   const ok=await safe(()=>id?store.update(k,id,data):store.add(k,data),msg);
   if(ok){closeSheet();if(kind==='ticket'&&S.view!=='tickets')go('tickets')}
