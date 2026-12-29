@@ -215,9 +215,9 @@ const RCOL=['#8AB4FF','#C6F36B','#C4A7FF','#FFC857','#FFB066','#7FD9C0','#FF8A7A
 const rcol=r=>RCOL[Math.max(0,RUBROS.indexOf(r))];
 
 /* ---------- state + store ---------- */
-const COLS={tickets:'tickets',eventos:'eventos',venc:'vencimientos',fechas:'fechas',tareas:'tareas'};
+const COLS={tickets:'tickets',eventos:'eventos',venc:'vencimientos',fechas:'fechas',tareas:'tareas',viajes:'viajes'};
 const now=new Date();
-const S={tickets:[],eventos:[],venc:[],fechas:[],tareas:[],ready:false,view:'inicio',
+const S={tickets:[],eventos:[],venc:[],fechas:[],tareas:[],viajes:[],ready:false,view:'inicio',
   calY:now.getFullYear(),calM:now.getMonth(),selDay:todayISO(),
   tkMonth:todayISO().slice(0,7),tkFilter:'todos'};
 let db=null;
@@ -290,6 +290,8 @@ function vInicio(){
    (prox.length?'<div class="list" style="gap:8px">'+prox.map(v=>{const n=daysUntil(v.fecha);const d=parseISO(v.fecha);const col=n<0?'var(--red)':n<=7?'var(--orange)':'var(--teal)';const tint=n<0?'rgba(255,138,122,.14)':n<=7?'rgba(255,176,102,.14)':'rgba(127,217,192,.14)';
      return '<button data-act="venc" data-id="'+v.id+'" style="background:var(--surface2);border:0;border-radius:16px;padding:10px;display:flex;align-items:center;gap:12px;text-align:left;width:100%;color:var(--fg)"><span class="datechip" style="background:'+tint+';color:'+col+'"><b class="num">'+d.getDate()+'</b><span>'+MES3[d.getMonth()]+'</span></span><span class="col" style="flex:1"><span style="font-weight:700" class="ellip">'+esc(v.titulo)+'</span><span style="font-size:12px;font-weight:700;color:'+col+'">'+esc(cuando(n))+'</span></span>'+(v.monto?'<span class="num" style="font-weight:800">'+money(v.monto)+'</span>':'')+'</button>'}).join('')+'</div>'+(semN?'':'<p class="note" style="margin:0">Nada para pagar en los próximos 7 días.</p>')
    :'<p class="note" style="margin:0">No tenés vencimientos cargados. Agregalos en Avisos.</p>')+'</section>';
+  if(S.viajes.length||true){const v=S.viajes[0];const c=v?vjCount(v):null;
+   out+='<button class="card row" data-go="viajes" style="border:0;text-align:left;width:100%;color:var(--fg)"><span class="ico" style="background:rgba(127,217,192,.14);color:var(--teal)"><svg viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="2.5"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2M4 12h16"/></svg></span><span class="col" style="flex:1"><b>Viajes</b><span class="muted" style="font-size:13px">'+(v?esc(v.titulo)+' · '+c.h+' de '+c.n+' en el bolso':'Listas para armar el bolso')+'</span></span>'+ICON.next.replace('<svg','<svg width="20" height="20" style="fill:none;stroke:currentColor;stroke-width:2"')+'</button>';}
   {const emp=ls.get('empleada',null);const rr=ls.get('recibos',[]).sort((a,b)=>a.periodo<b.periodo?1:-1)[0];
    out+='<button class="card row" data-go="sueldo" style="border:0;text-align:left;width:100%;color:var(--fg)"><span class="ico" style="background:rgba(127,217,192,.14);color:var(--teal)">'+ICON.receipt+'</span><span class="col" style="flex:1"><b>'+(emp?'Sueldo de '+esc(emp.nombre.split(' ')[0]):'Recibo de sueldo')+'</b><span class="muted" style="font-size:13px">'+(rr?'Último: '+MESES[Number(rr.periodo.slice(5))-1]+' · '+money(rr.neto):'Calculá el sueldo y lo que cargás en ARCA')+'</span></span>'+ICON.next.replace('<svg','<svg width="20" height="20" style="fill:none;stroke:currentColor;stroke-width:2"')+'</button>';}
   const lb=ls.get('lastBackup',0);const hay=S.tickets.length+S.eventos.length+S.venc.length+S.fechas.length;
@@ -367,7 +369,7 @@ function vFechas(){
   return out;
 }
 
-const VIEWS={inicio:vInicio,tickets:vTickets,agenda:vAgenda,avisos:vAvisos,fechas:vFechas,sueldo:vSueldo,tareas:vTareas};
+const VIEWS={viajes:vViajes,viaje:vViaje,inicio:vInicio,tickets:vTickets,agenda:vAgenda,avisos:vAvisos,fechas:vFechas,sueldo:vSueldo,tareas:vTareas};
 function render(){
   $('#main').innerHTML='<div class="view">'+VIEWS[S.view]()+'</div>';
   if(S.view==='sueldo')updLiq();
@@ -805,6 +807,34 @@ function precargar(){
   });
   render();toast(n?'Listo: '+n+' recibos cargados (enero a julio)':'Ya estaban cargados');
 }
+
+
+/* ---------- viajes: listas para armar el bolso ---------- */
+const VIAJE_MOTO={"titulo": "Moto", "grupos": [{"nombre": "Moto", "items": [{"t": "Bujía", "h": false}, {"t": "Aerosol cadena", "h": false}, {"t": "Infla y sella", "h": false}, {"t": "Inflador", "h": false}, {"t": "Toma 12V y USB", "h": false}, {"t": "Mochila tanque", "h": false}, {"t": "Valijón", "h": false}, {"t": "Carpa", "h": false}, {"t": "Bolsa de dormir", "h": false}, {"t": "Colchón", "h": false}, {"t": "Lámpara delantera repuesto", "h": false}, {"t": "Lámpara trasera repuesto", "h": false}, {"t": "Lámpara guiño repuesto", "h": false}, {"t": "Llaves", "h": false}, {"t": "Cinta", "h": false}, {"t": "Precintos", "h": false}, {"t": "Parabrisas", "h": false}, {"t": "Slider", "h": false}, {"t": "Cubrecárter", "h": false}, {"t": "Slime", "h": false}, {"t": "Bulonería", "h": false}, {"t": "GPS", "h": false}, {"t": "Guantes", "h": false}, {"t": "Campera", "h": false}, {"t": "Pantalón", "h": false}, {"t": "Botas", "h": false}, {"t": "Remeras viaje", "h": false}, {"t": "Casco", "h": false}, {"t": "Cuello", "h": false}, {"t": "Capucha", "h": false}, {"t": "Lentes", "h": false}, {"t": "Cédula verde", "h": false}, {"t": "Certificado Mercosur", "h": false}, {"t": "Seguro pago", "h": false}, {"t": "Patente paga", "h": false}, {"t": "Bolsas de residuos", "h": false}, {"t": "Traje de lluvia", "h": false}]}, {"nombre": "Personales", "items": [{"t": "Remeras", "h": false}, {"t": "Pantalón largo", "h": false}, {"t": "Bermuda", "h": false}, {"t": "Short", "h": false}, {"t": "Calzoncillos", "h": false}, {"t": "Zapatillas", "h": false}, {"t": "Medias", "h": false}, {"t": "Ojotas", "h": false}, {"t": "Cepillo dental", "h": false}, {"t": "Pasta dental", "h": false}, {"t": "Jabón", "h": false}, {"t": "Botiquín", "h": false}, {"t": "Shampoo", "h": false}, {"t": "Toalla", "h": false}, {"t": "Bolsa para ropa sucia", "h": false}, {"t": "Gorra", "h": false}, {"t": "Campera o buzo", "h": false}, {"t": "Papel higiénico", "h": false}, {"t": "Riñonera", "h": false}, {"t": "Mochila", "h": false}]}]};
+const vjCount=v=>{let n=0,h=0;(v.grupos||[]).forEach(g=>(g.items||[]).forEach(i=>{n++;if(i.h)h++}));return {n,h}};
+function vViajes(){
+  let out='<header class="row"><button class="iconbtn" data-go="inicio" aria-label="Volver al inicio">'+ICON.back+'</button><h1 style="flex:1">Viajes</h1><button class="iconbtn" style="background:var(--teal);color:var(--ink)" data-act="vj-nuevo" aria-label="Nueva lista">'+ICON.plus+'</button></header>';
+  if(!S.viajes.length)return out+'<div class="empty"><span>Armá una lista para cada tipo de viaje y andá tildando lo que ya metiste en el bolso.</span><button class="btn btn-lime" data-act="vj-moto">Cargar la lista de la moto</button><button class="btn btn-ghost" data-act="vj-nuevo">Crear una lista vacía</button></div>';
+  return out+'<div class="list">'+S.viajes.slice().sort((a,b)=>(a.creado||0)-(b.creado||0)).map(v=>{const c=vjCount(v);const pct=c.n?Math.round(c.h*100/c.n):0;
+    return '<button class="card" data-act="vj-abrir" data-id="'+v.id+'" style="border:0;text-align:left;width:100%;color:var(--fg);display:flex;flex-direction:column;gap:10px"><div class="between"><b style="font-size:18px">'+esc(v.titulo)+'</b><span class="muted num" style="font-weight:700">'+c.h+' de '+c.n+'</span></div><div style="height:8px;border-radius:99px;background:var(--surface2);overflow:hidden"><div style="width:'+pct+'%;height:100%;background:var(--teal)"></div></div></button>'}).join('')+'</div>'+
+   (S.viajes.some(v=>v.titulo==='Moto')?'':'<button class="btn btn-ghost" data-act="vj-moto">Agregar la lista de la moto</button>');
+}
+function vViaje(){
+  const v=S.viajes.find(x=>x.id===S.viajeId);if(!v){S.view='viajes';return vViajes()}
+  const c=vjCount(v);const pct=c.n?Math.round(c.h*100/c.n):0;const ocultar=!!S.vjOcultar;
+  let out='<header class="row"><button class="iconbtn" data-go="viajes" aria-label="Volver a viajes">'+ICON.back+'</button><div class="col" style="flex:1"><span class="muted" style="font-size:13px;font-weight:600">Armar el bolso</span><h1 style="font-size:26px">'+esc(v.titulo)+'</h1></div></header>';
+  out+='<section class="card" style="display:flex;flex-direction:column;gap:10px"><div class="between"><b>'+(c.h===c.n&&c.n?'¡Tenés todo!':'Te faltan '+(c.n-c.h))+'</b><span class="muted num" style="font-weight:700">'+c.h+' de '+c.n+'</span></div><div style="height:10px;border-radius:99px;background:var(--surface2);overflow:hidden"><div style="width:'+pct+'%;height:100%;background:var(--teal)"></div></div>'+
+    '<div class="row" style="gap:8px;flex-wrap:wrap"><button class="btn btn-sm btn-line" data-act="vj-ocultar">'+(ocultar?'Mostrar todo':'Ocultar lo que ya tengo')+'</button><button class="btn btn-sm btn-line" data-act="vj-reset" data-id="'+v.id+'">Empezar de cero</button></div></section>';
+  (v.grupos||[]).forEach((g,gi)=>{const its=(g.items||[]).map((it,ii)=>({it,ii})).filter(x=>!ocultar||!x.it.h);const gh=(g.items||[]).filter(i=>i.h).length;
+    out+='<section class="list" style="gap:6px"><h2 class="between" style="font-size:16px"><span>'+esc(g.nombre)+'</span><span class="muted num" style="font-size:13px">'+gh+' de '+(g.items||[]).length+'</span></h2>'+
+     its.map(({it,ii})=>'<div class="item" style="gap:12px;padding:8px 12px'+(it.h?';opacity:.55':'')+'"><button class="tcheck'+(it.h?' on':'')+'" data-act="vj-tick" data-g="'+gi+'" data-i="'+ii+'" aria-label="'+(it.h?'Sacar ':'Ya tengo ')+esc(it.t)+'">'+(it.h?checkSvg:'')+'</button><button class="item-main" data-act="vj-tick" data-g="'+gi+'" data-i="'+ii+'" style="font-weight:600;'+(it.h?'text-decoration:line-through':'')+'">'+esc(it.t)+'</button><button class="link" style="color:var(--muted);padding:6px" data-act="vj-del" data-g="'+gi+'" data-i="'+ii+'" aria-label="Quitar '+esc(it.t)+'">×</button></div>').join('')+
+     (ocultar&&!its.length&&(g.items||[]).length?'<p class="note" style="margin:0">Ya tenés todo de este grupo.</p>':'')+
+     '<form data-form="vj-add" data-g="'+gi+'" style="flex-direction:row;gap:8px"><input name="t" placeholder="Agregar a '+esc(g.nombre)+'" autocomplete="off" style="flex:1;min-width:0;min-height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line);padding:0 12px;color:var(--fg);font-size:15px"><button class="btn btn-sm btn-ghost" type="submit" aria-label="Agregar">'+ICON.plus+'</button></form></section>'});
+  out+='<form data-form="vj-grupo" style="flex-direction:row;gap:8px"><input name="n" placeholder="Nuevo grupo (ej: Comida)" autocomplete="off" style="flex:1;min-width:0;min-height:44px;border-radius:12px;background:var(--surface);border:1px solid var(--line);padding:0 12px;color:var(--fg);font-size:15px"><button class="btn btn-sm btn-ghost" type="submit">Crear grupo</button></form>';
+  out+='<div class="f2"><button class="btn btn-line" data-act="vj-dup" data-id="'+v.id+'">Duplicar lista</button><button class="btn btn-danger" data-act="del" data-k="viajes" data-id="'+v.id+'">Borrar lista</button></div>';
+  return out;
+}
+function vjGuardar(v){const keep=$('#main').scrollTop;store.update('viajes',v.id,{grupos:v.grupos,titulo:v.titulo}).then(()=>{$('#main').scrollTop=keep})}
 
 /* ---------- nube (Firebase) ---------- */
 const FB_CONFIG={apiKey:"AIzaSyDVd0ucJpBozK7ScxAkT8wLcV6AYFXOkU0",authDomain:"ordenado-5ad6f.firebaseapp.com",projectId:"ordenado-5ad6f",storageBucket:"ordenado-5ad6f.firebasestorage.app",messagingSenderId:"1091168953368",appId:"1:1091168953368:web:5074b6625057bbd47b0f6d"};
@@ -1447,6 +1477,15 @@ document.addEventListener('click',async e=>{
     if(tid){const tt=S.tareas.find(z=>z.id===tid);const allDone=list.length&&list.every(z=>z.h);const nh=list.length?allDone:tt.hecha;await store.update('tareas',tid,{items:list,hecha:nh,hechaEn:nh?(tt.hechaEn||Date.now()):null});if(allDone&&!tt.hecha&&act==='titem')toast('¡Completaste todos los ítems! Tarea hecha')}else S.taDraft=list;
     sheetTarea(tid||null,tid?null:{titulo:fv&&fv.titulo,fecha:fv&&fv.fecha,hora:fv&&fv.hora,prioridad:fv&&fv.prioridad,nota:fv&&fv.nota,items:list});
     if(!tid&&fv){}const inp=document.getElementById('ta-item');if(inp&&act==='titem-add')inp.focus();return}
+  if(act==='vj-moto'){await store.add('viajes',JSON.parse(JSON.stringify(VIAJE_MOTO)));return toast('Lista de la moto cargada')}
+  if(act==='vj-nuevo'){return openSheet('Nueva lista','<form data-form="vj-nuevo"><label class="f">Nombre<input id="vj-nom" name="n" required placeholder="Ej: Playa, Trabajo, Camping"></label><button class="btn btn-lime" type="submit">Crear</button></form>')}
+  if(act==='vj-abrir'){S.viajeId=id;S.vjOcultar=false;return go('viaje')}
+  if(act==='vj-ocultar'){S.vjOcultar=!S.vjOcultar;return render()}
+  if(act==='vj-tick'||act==='vj-del'){const v=S.viajes.find(x=>x.id===S.viajeId);if(!v)return;const g=v.grupos[Number(a.dataset.g)];const i=Number(a.dataset.i);
+    if(act==='vj-tick'){g.items[i].h=!g.items[i].h;const c=vjCount(v);if(c.n&&c.h===c.n)toast('¡Listo el bolso! Tenés todo')}else g.items.splice(i,1);return vjGuardar(v)}
+  if(act==='vj-reset'){if(delArm!==a){delArm=a;a.textContent='Tocá de nuevo para destildar todo';setTimeout(()=>{if(delArm===a){delArm=null;a.textContent='Empezar de cero'}},3000);return}
+    delArm=null;const v=S.viajes.find(x=>x.id===id);if(!v)return;v.grupos.forEach(g=>g.items.forEach(i=>i.h=false));vjGuardar(v);return toast('Lista lista para el próximo viaje')}
+  if(act==='vj-dup'){const v=S.viajes.find(x=>x.id===id);if(!v)return;const c=JSON.parse(JSON.stringify(v));delete c.id;c.titulo=v.titulo+' (copia)';c.grupos.forEach(g=>g.items.forEach(i=>i.h=false));await store.add('viajes',c);go('viajes');return toast('Lista duplicada')}
   if(act==='tfilter'){S.tFilter=a.dataset.f;return render()}
   if(act==='tquick'){const el=document.getElementById('ta-fecha');if(el)el.value=a.dataset.d===''?'':addDaysISO(todayISO(),Number(a.dataset.d));return}
   if(act==='tcheck'){const x=S.tareas.find(z=>z.id===id);if(!x)return;if(a.dataset.close)closeSheet();return safe(()=>store.update('tareas',id,{hecha:!x.hecha,hechaEn:x.hecha?null:Date.now()}),x.hecha?'Vuelve a estar pendiente':'¡Hecha!')}
@@ -1517,6 +1556,10 @@ document.addEventListener('submit',async e=>{
     if(!fd.pv)data.pv='';if(!fd.nro)data.nro='';ls.set('rubro',fd.rubro);if(!id){data.cargado=false;S.tkMonth=fd.fecha.slice(0,7)}msg='Ticket guardado'}
   if(kind==='evento'){k='eventos';data={titulo:fd.titulo.trim(),fecha:fd.fecha,hora:fd.hora||'',repite:fd.repite||'NO',aviso:Number(fd.aviso),lugar:(fd.lugar||'').trim(),nota:fd.nota.trim()};msg='Recordatorio guardado'}
   if(kind==='venc'){k='venc';data={titulo:fd.titulo.trim(),fecha:fd.fecha,monto:parseMoney(fd.monto),repite:fd.repite};if(!id)data.pagado=false;msg='Vencimiento guardado'}
+  if(kind==='vj-nuevo'){const n=(fd.n||'').trim();if(!n)return;await store.add('viajes',{titulo:n,grupos:[{nombre:'Para llevar',items:[]}]});closeSheet();S.viajeId=S.viajes[S.viajes.length-1].id;return go('viaje')}
+  if(kind==='vj-add'||kind==='vj-grupo'){const v=S.viajes.find(x=>x.id===S.viajeId);if(!v)return;
+    if(kind==='vj-add'){const g=v.grupos[Number(f.dataset.g)];splitItems(fd.t||'').forEach(t=>g.items.push({t,h:false}))}else{const n=(fd.n||'').trim();if(!n)return;v.grupos.push({nombre:n,items:[]})}
+    vjGuardar(v);return}
   if(kind==='voztxt'){const tx=(fd.texto||'').trim();if(tx)procesarFrase(tx);return}
   if(kind==='qtarea'){const ti=(fd.titulo||'').trim();if(!ti)return;{const pr=parseFrase(ti);if(pr.tipo==='consulta')return responder(pr.consulta,pr.term);if(pr.tipo!=='tarea'||pr.fecha){vzPend=pr;return sheetConfirmar()}}const ok=await safe(()=>store.add('tareas',{titulo:ti,fecha:'',hora:'',prioridad:'normal',nota:'',hecha:false}),'Tarea anotada');if(ok){if(sheetOpen)closeSheet();const el=document.getElementById('qt-in');if(el){el.value='';el.focus()}}return}
   if(kind==='tarea'){k='tareas';data={titulo:fd.titulo.trim(),fecha:fd.fecha||'',hora:fd.fecha?(fd.hora||''):'',prioridad:fd.prioridad||'normal',nota:(fd.nota||'').trim()};if(!id){data.hecha=false;data.items=(S.taDraft||[]).slice();S.taDraft=[]}msg='Tarea guardada'}
